@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b12"><meta name="description" content="G.M LITE — Enjoy. Stay ready and be live.">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg">
+<title>G.M LITE</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#090b12;color:#f6f7fb}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#28355c 0,transparent 48%),#090b12}.wrap{max-width:720px;margin:auto;padding:24px 18px 50px}.top{display:flex;justify-content:space-between;align-items:center}.brand{font-size:24px;font-weight:850;letter-spacing:-1px}.install,button{border:1px solid #414b69;background:#18213a;color:#fff;border-radius:999px;padding:11px 16px;font-weight:700}.hero{text-align:center;padding:56px 12px 34px}.mark{width:76px;height:76px;border-radius:24px;margin:0 auto 18px;background:linear-gradient(145deg,#9b7bff,#4c8cff);display:grid;place-items:center;font-size:27px;font-weight:900;box-shadow:0 15px 55px #5469c955}.hero h1{font-size:clamp(36px,9vw,58px);margin:0;letter-spacing:-2px}.motto{color:#aeb9d8;font-size:16px;margin:10px 0 24px}.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.tabs span{padding:9px 14px;border-radius:999px;background:#171d2c;color:#cbd3e9;font-size:13px}.panel{border:1px solid #283149;background:#111725;border-radius:24px;padding:22px;margin:12px 0}.panel h2{margin:0 0 8px}.muted{color:#9ca8c4;line-height:1.55}.feed{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:18px}.tile{min-height:150px;border-radius:18px;padding:16px;background:linear-gradient(145deg,#263c67,#171c2d);display:flex;flex-direction:column;justify-content:end}.tile:nth-child(2){background:linear-gradient(145deg,#563b76,#202033)}.tile:nth-child(3){background:linear-gradient(145deg,#315b5b,#1a252d)}.tile:nth-child(4){background:linear-gradient(145deg,#6b4b36,#28202a)}.tile b{font-size:15px}.tile small{color:#d0d7e8;margin-top:5px}.notice{font-size:12px;color:#7f8ba8;text-align:center;margin-top:22px}@media(max-width:420px){.hero{padding-top:42px}.feed{grid-template-columns:1fr 1fr}.tile{min-height:125px}}
+</style></head>
+<body><main class="wrap"><header class="top"><div class="brand">G.M LITE</div><button class="install" id="installBtn" hidden>Install app</button></header>
+<section class="hero"><div class="mark">GM</div><h1>G.M LITE</h1><p class="motto">Enjoy. Stay ready and be live.</p><div class="tabs"><span>Home</span><span>Discover</span><span>Create</span><span>Inbox</span><span>Profile</span></div></section>
+<section class="panel"><h2>Your world, in motion.</h2><p class="muted">A first-look preview of the G.M LITE social experience. Explore the layout for the home feed, discovery, creation, messages and your profile.</p><div class="feed"><div class="tile"><b>For You</b><small>Discover videos</small></div><div class="tile"><b>Following</b><small>People you follow</small></div><div class="tile"><b>Create</b><small>Share your moment</small></div><div class="tile"><b>Inbox</b><small>Stay connected</small></div></div></section>
+<p class="notice">Preview build · Social features and account services are not connected in this preview.</p></main>
+<script>
+let deferredPrompt;const btn=document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;btn.hidden=false});
+btn.addEventListener('click',async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;btn.hidden=true}else{alert('In Chrome, open the menu ⋮ and choose Install app or Add to Home screen.')}});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
