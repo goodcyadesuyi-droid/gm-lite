@@ -1,0 +1,26 @@
+name: G.M LITE checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - "gm-lite/**"
+      - ".github/workflows/gm-lite-checks.yml"
+  pull_request:
+    paths:
+      - "gm-lite/**"
+      - ".github/workflows/gm-lite-checks.yml"
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gm-lite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: gm-lite/package-lock.json
+      - run: npm install
+      - run: npm run check:live
