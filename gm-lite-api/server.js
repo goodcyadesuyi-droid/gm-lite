@@ -1,0 +1,109 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import pg from 'pg';
+import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
+import { randomUUID } from 'node:crypto';
+
+const app = express();
+const PORT = Number(process.env.PORT || 10000);
+const { Pool } = pg;
+const pool = process.env.DATABASE_URL ? new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_URL.includes('render.com') ? { rejectUnauthorized: false } : undefined,
+  max: 5
+}) : null;
+const livekitReady = Boolean(process.env.LIVEKIT_URL && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET);
+const roomService = livekitReady ? new RoomServiceClient(
+  process.env.LIVEKIT_URL.replace('wss://','https://').replace('ws://','http://'),
+  process.env.LIVEKIT_API_KEY,
+  process.env.LIVEKIT_API_SECRET
+) : null;
+
+app.set('trust proxy', 1);
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map(x=>x.trim()) : '*', methods:['GET','POST','OPTIONS'], allowedHeaders:['Content-Type','Authorization'] }));
+app.use(express.json({ limit:'32kb' }));
+app.use('/api/', rateLimit({ windowMs:60_000, limit:100, standardHeaders:true, legacyHeaders:false }));
+
+const requireLiveKit = (req,res,next) => livekitReady ? next() : res.status(503).json({error:'Live streaming is not configured yet. Add LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET to the backend environment.'});
+const dbReady = (req,res,next) => pool ? next() : res.status(503).json({error:'Database is not configured yet. Add DATABASE_URL to the backend environment.'});
+const clean = (v,max=80) => String(v ?? '').replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,max);
+const safeRoom = v => clean(v,48).toLowerCase().replace(/[^a-z0-9-]/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
+const guestIdentity = v => clean(v,64).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,64) || 'guest';
+
+app.get('/health', (req,res) => res.json({ok:true,service:'gm-lite-live-api',livekitConfigured:livekitReady,databaseConfigured:Boolean(pool)}));
+
+app.get('/api/live/rooms', requireLiveKit, async (req,res) => {
+  try {
+    const result = await roomService.listRooms();
+    const rooms = await Promise.all((result.rooms || []).map(async room => {
+      let participants = [];
+      try { participants = await roomService.listParticipants(room.name); } catch {}
+      return { roomName:room.name, title:room.metadata || 'G.M LITE LIVE', viewers:Math.max(0,participants.length-1), participants:participants.length };
+    }));
+    let sessions = [];
+    if(pool) {
+      const q = await pool.query("SELECT room_name,title,host_name,started_at FROM live_sessions WHERE status='live' ORDER BY started_at DESC");
+      sessions = q.rows;
+    }
+    res.json({rooms:rooms.map(r=>({...r,...(sessions.find(s=>s.room_name===r.roomName)||{})}))});
+  } catch(e) { console.error('list rooms',e); res.status(502).json({error:'Could not retrieve live rooms'}); }
+});
+
+app.post('/api/live/token', requireLiveKit, async (req,res) => {
+  try {
+    const role = req.body?.role === 'host' ? 'host' : 'viewer';
+    const roomName = safeRoom(req.body?.roomName);
+    const identity = guestIdentity(req.body?.identity || 'guest-'+randomUUID().slice(0,8));
+    const displayName = clean(req.body?.displayName || 'G.M LITE Guest',48) || 'G.M LITE Guest';
+    if(!roomName) return res.status(400).json({error:'A valid room name is required'});
+    if(role==='host' && pool) {
+      const title = clean(req.body?.title || displayName+' is live',100) || displayName+' is live';
+      await pool.query(`INSERT INTO live_sessions(room_name,title,host_identity,host_name,status) VALUES($1,$2,$3,$4,'live') ON CONFLICT(room_name) DO UPDATE SET title=EXCLUDED.title,host_identity=EXCLUDED.host_identity,host_name=EXCLUDED.host_name,status='live',started_at=NOW(),ended_at=NULL`,[roomName,title,identity,displayName]);
+    }
+    const at = new AccessToken(process.env.LIVEKIT_API_KEY,process.env.LIVEKIT_API_SECRET,{identity,name:displayName,ttl:'2h'});
+    at.addGrant({roomJoin:true,room:roomName,canPublish:role==='host',canSubscribe:true,canPublishData:true});
+    res.json({serverUrl:process.env.LIVEKIT_URL,token:await at.toJwt(),roomName,identity,role});
+  } catch(e) { console.error('token',e); res.status(500).json({error:'Could not create a live room token'}); }
+});
+
+app.post('/api/live/end', requireLiveKit, dbReady, async (req,res) => {
+  const roomName=safeRoom(req.body?.roomName);
+  const identity=guestIdentity(req.body?.identity);
+  if(!roomName) return res.status(400).json({error:'Room name required'});
+  try {
+    const q=await pool.query("UPDATE live_sessions SET status='ended',ended_at=NOW() WHERE room_name=$1 AND host_identity=$2 AND status='live' RETURNING room_name",[roomName,identity]);
+    if(!q.rowCount) return res.status(403).json({error:'Only the room host can end this broadcast'});
+    try { await roomService.deleteRoom(roomName); } catch {}
+    res.json({ok:true});
+  } catch(e) { console.error('end live',e); res.status(500).json({error:'Could not end broadcast'}); }
+});
+
+app.get('/api/live/:roomName/chat', dbReady, async (req,res) => {
+  const room=safeRoom(req.params.roomName);
+  try { const q=await pool.query('SELECT sender_name AS name,message,created_at FROM live_chat WHERE room_name=$1 ORDER BY created_at DESC LIMIT 50',[room]); res.json({messages:q.rows.reverse()}); }
+  catch(e){res.status(500).json({error:'Could not load chat'});}
+});
+app.post('/api/live/:roomName/chat', dbReady, async (req,res) => {
+  const room=safeRoom(req.params.roomName), name=clean(req.body?.name||'Guest',48), identity=guestIdentity(req.body?.identity), message=clean(req.body?.message,500);
+  if(!message) return res.status(400).json({error:'Message is empty'});
+  try { const q=await pool.query('INSERT INTO live_chat(room_name,sender_identity,sender_name,message) VALUES($1,$2,$3,$4) RETURNING sender_name AS name,message,created_at',[room,identity,name,message]); res.status(201).json({message:q.rows[0]}); }
+  catch(e){res.status(500).json({error:'Could not save chat message'});}
+});
+
+app.post('/api/live/:roomName/gifts', dbReady, async (req,res) => {
+  const room=safeRoom(req.params.roomName), name=clean(req.body?.name||'Guest',48), identity=guestIdentity(req.body?.identity), gift=clean(req.body?.gift||'heart',24);
+  const allowed={heart:1,star:5,fire:10,crown:25};
+  if(!(gift in allowed)) return res.status(400).json({error:'Unknown gift'});
+  try { const q=await pool.query('INSERT INTO live_gifts(room_name,sender_identity,sender_name,gift_type,gift_value) VALUES($1,$2,$3,$4,$5) RETURNING gift_type,gift_value,created_at',[room,identity,name,gift,allowed[gift]]); res.status(201).json({ok:true,gift:q.rows[0],note:'These are free demo gifts; no payment was charged.'}); }
+  catch(e){res.status(500).json({error:'Could not record gift'});}
+});
+app.get('/api/live/leaderboard', dbReady, async (req,res) => {
+  try { const q=await pool.query(`SELECT sender_identity AS identity,sender_name AS name,SUM(gift_value)::int AS points,COUNT(*)::int AS gifts FROM live_gifts WHERE created_at>NOW()-INTERVAL '7 days' GROUP BY sender_identity,sender_name ORDER BY points DESC LIMIT 20`); res.json({leaderboard:q.rows}); }
+  catch(e){res.status(500).json({error:'Could not load leaderboard'});}
+});
+
+app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:'Unexpected server error'});});
+app.listen(PORT,'0.0.0.0',()=>console.log('G.M LITE LIVE API listening on',PORT));
