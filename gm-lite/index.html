@@ -134,7 +134,7 @@ body:has(#home.active) .hero,body:has(#home.active) .nav{display:none}
 <div class="live-controls">
 <div class="live-actions"><button class="live-start" id="startLive">● Start camera</button><button id="shareScreen">▣ Share screen</button><button id="liveInvite">♧ Invite</button><button id="liveShare">↗ Share</button></div>
 <div class="live-chat-form"><input id="liveChatInput" placeholder="Say something…" aria-label="Live chat message"><button class="cta" id="sendLiveChat">➤</button></div>
-<div class="live-note">INTERACTIVE PREVIEW · Camera and screen are shown on this device only. Public live broadcasting, remote viewers, gifts and rankings need a streaming backend.</div>
+<div id="liveNote" class="live-note">INTERACTIVE PREVIEW · Camera and screen are shown on this device only. Public live broadcasting, remote viewers, gifts and rankings need a streaming backend.</div>
 </div>
 </div>
 </section>
@@ -279,7 +279,6 @@ async function connectRoom(roomName,role){
    else if(track.kind==='audio'){const audio=track.attach();audio.autoplay=true;document.body.append(audio)}
  });
  liveRoom.on(LK.RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(el=>el.remove()));
- liveRoom.on(LK.RoomEvent.ParticipantConnected',()=>{});
  await liveRoom.connect(tokenData.serverUrl,tokenData.token);
  activeRoomName=roomName;liveRole=role;
  $('liveViewerCount').textContent=String(liveRoom.remoteParticipants.size+1);
