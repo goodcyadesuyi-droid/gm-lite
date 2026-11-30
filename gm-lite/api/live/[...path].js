@@ -61,6 +61,7 @@ export default asyncRoute(async (req, res) => {
     const role = req.body?.role === 'host' ? 'host' : 'viewer';
     if (!roomName) return send(res, 400, { error: 'A valid room name is required.' });
     const displayName = cleanText(req.body?.displayName || user.name, 48) || 'G.M LITE Member';
+    if (!liveKitReady()) throw new Error('LIVEKIT_NOT_CONFIGURED');
     const database = db();
     if (role === 'host') {
       const title = cleanText(req.body?.title || `${displayName} is live`, 100) || `${displayName} is live`;
@@ -76,7 +77,6 @@ export default asyncRoute(async (req, res) => {
       const exists = await database.query("SELECT 1 FROM live_sessions WHERE room_name=$1 AND status='live'", [roomName]);
       if (!exists.rowCount) return send(res, 404, { error: 'This live room is no longer available.' });
     }
-    if (!liveKitReady()) throw new Error('LIVEKIT_NOT_CONFIGURED');
     const token = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, {
       identity: user.id,
       name: displayName,
