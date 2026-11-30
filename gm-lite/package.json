@@ -1,0 +1,16 @@
+{
+  "name": "gm-lite-web",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check:live": "node --check api/live/[...path].js && node --check lib/live.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2",
+    "jose": "^6.1.0",
+    "livekit-server-sdk": "^2.9.6"
+  }
+}
