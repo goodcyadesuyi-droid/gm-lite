@@ -274,9 +274,10 @@ async function connectRoom(roomName,role){
  const tokenData=await api('/token',{method:'POST',body:JSON.stringify({roomName,role,displayName:authkit?.getUser()?.firstName||'G.M LITE Member'})});
  liveRoom=new LK.Room({adaptiveStream:true,dynacast:true});
  liveRoom.on(LK.RoomEvent.TrackSubscribed,(track,publication,participant)=>{
-   const target=track.kind==='video'?(role==='host'?'liveCameraVideo':'liveCameraVideo'):null;
-   if(target){const el=$(target);el.srcObject=null;track.attach(el);el.classList.remove('hidden');$('cameraPlaceholder').classList.add('hidden')}
-   else if(track.kind==='audio'){const audio=track.attach();audio.autoplay=true;document.body.append(audio)}
+   if(track.kind==='video'){
+    const isScreen=publication.source===LK.Track.Source.ScreenShare;
+    const el=$(isScreen?'liveScreenVideo':'liveCameraVideo');el.srcObject=null;track.attach(el);el.classList.remove('hidden');$(isScreen?'screenPlaceholder':'cameraPlaceholder').classList.add('hidden');
+   }else if(track.kind==='audio'){const audio=track.attach();audio.autoplay=true;document.body.append(audio)}
  });
  liveRoom.on(LK.RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(el=>el.remove()));
  await liveRoom.connect(tokenData.serverUrl,tokenData.token);
@@ -315,7 +316,7 @@ $('leaveLive').onclick=async()=>{if(liveRoom)await endPublicLive();else{showPage
 async function loadChat(){if(!activeRoomName)return;try{const {messages=[]}=await api('/'+encodeURIComponent(activeRoomName)+'/chat',{auth:false});const root=$('liveChatMessages');root.innerHTML='';messages.slice(-20).forEach(m=>{const line=document.createElement('div');line.className='live-chat-line';const b=document.createElement('b');b.textContent=m.name;line.append(b,document.createTextNode(' '+m.message));root.append(line)});root.scrollTop=root.scrollHeight}catch{}}
 $('sendLiveChat').onclick=async()=>{const input=$('liveChatInput');if(!input.value.trim()||!activeRoomName)return;try{await api('/'+encodeURIComponent(activeRoomName)+'/chat',{method:'POST',body:JSON.stringify({message:input.value.trim()})});input.value='';await loadChat()}catch(e){alert(e.message)}};
 $('liveGift').onclick=async()=>{if(!activeRoomName)return;try{await api('/'+encodeURIComponent(activeRoomName)+'/gifts',{method:'POST',body:JSON.stringify({gift:'heart'})});addLiveMessage('You','💗 sent a free heart')}catch(e){alert(e.message)}};
-$('shareScreen').onclick=async()=>{if(!liveRoom||liveRole!=='host'){alert('Start your public LIVE first.');return}try{await liveRoom.localParticipant.setScreenShareEnabled(true)}catch(e){alert(e.message||'Screen sharing is unavailable in this browser.')}};
+$('shareScreen').onclick=async()=>{if(!liveRoom||liveRole!=='host'){alert('Start your public LIVE first.');return}try{await liveRoom.localParticipant.setScreenShareEnabled(true);const pub=liveRoom.localParticipant.getTrackPublication(LK.Track.Source.ScreenShare);if(pub?.track){pub.track.attach($('liveScreenVideo'));$('liveScreenVideo').classList.remove('hidden');$('screenPlaceholder').classList.add('hidden')}}catch(e){alert(e.message||'Screen sharing is unavailable in this browser.')}};
 $('liveInvite').onclick=()=>{if(activeRoomName)navigator.clipboard?.writeText(location.origin+'/?live='+activeRoomName).then(()=>alert('Live link copied.')).catch(()=>alert('Copy the page link to invite viewers.'));else alert('Start a live broadcast first.')};
 $('liveShare').onclick=()=>{if(navigator.share)navigator.share({title:'G.M LITE LIVE',url:location.href});else $('liveInvite').click()};
 const queryLive=new URLSearchParams(location.search).get('live');if(queryLive){showPage('live');joinLive(queryLive,'viewer')}
