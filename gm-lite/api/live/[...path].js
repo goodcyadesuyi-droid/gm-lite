@@ -16,7 +16,7 @@ function asyncRoute(handler) {
     const allowed = (process.env.CORS_ORIGIN || '').split(',').map(x => x.trim()).filter(Boolean);
     const origin = req.headers.origin;
     if (origin && allowed.length && !allowed.includes(origin)) return send(res, 403, { error: 'Origin not allowed' });
-    if (origin && (!allowed.length || allowed.includes(origin))) {
+    if (origin && allowed.includes(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
     }
@@ -76,6 +76,7 @@ export default asyncRoute(async (req, res) => {
       const exists = await database.query("SELECT 1 FROM live_sessions WHERE room_name=$1 AND status='live'", [roomName]);
       if (!exists.rowCount) return send(res, 404, { error: 'This live room is no longer available.' });
     }
+    if (!liveKitReady()) throw new Error('LIVEKIT_NOT_CONFIGURED');
     const token = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, {
       identity: user.id,
       name: displayName,
@@ -116,7 +117,7 @@ export default asyncRoute(async (req, res) => {
     const roomName = safeRoom(parts[0]);
     const gift = cleanText(req.body?.gift || 'heart', 24);
     const allowed = { heart: 1, star: 5, fire: 10, crown: 25 };
-    if (!roomName || !(gift in allowed)) return send(res, 400, { error: 'Choose a supported free gift.' });
+    if (!roomName || !Object.hasOwn(allowed, gift)) return send(res, 400, { error: 'Choose a supported free gift.' });
     const result = await db().query("INSERT INTO live_gifts(room_name,sender_identity,sender_name,gift_type,gift_value) SELECT $1,$2,$3,$4,$5 WHERE EXISTS (SELECT 1 FROM live_sessions WHERE room_name=$1 AND status='live') RETURNING gift_type,gift_value,created_at", [roomName, user.id, user.name, gift, allowed[gift]]);
     if (!result.rowCount) return send(res, 404, { error: 'This live room is no longer available.' });
     return send(res, 201, { ok: true, gift: result.rows[0], note: 'Free demo gift. No payment was charged.' });
