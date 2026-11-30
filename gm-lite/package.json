@@ -6,7 +6,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "check:live": "node --check api/live/[...path].js && node --check lib/live.js"
+    "check:live": "node --check api/live/[...path].js && node --check lib/live.js && node scripts/check-html.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
