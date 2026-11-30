@@ -58,18 +58,47 @@ body{min-height:100svh;overflow-x:hidden}
   #live .live-controls{padding-left:clamp(18px,4vw,64px);padding-right:clamp(18px,4vw,64px)}
 }
 
+
+/* TikTok-inspired, device-filling Home and branded startup */
+body:has(#home.active) .app{padding:0 0 calc(78px + env(safe-area-inset-bottom))}
+body:has(#home.active) .top{padding:12px 16px;background:#090b12d9}
+body:has(#home.active) .hero,body:has(#home.active) .nav{display:none}
+.home-tabs{display:flex;align-items:center;gap:18px;padding:12px 16px;position:sticky;top:0;z-index:6;background:#090b12c9;backdrop-filter:blur(14px);overflow:auto;white-space:nowrap}
+.home-tabs button{border:0;background:transparent;padding:6px 0;border-radius:0;color:#c4c9d7;font-size:16px}
+.home-tabs button.active{color:#fff;border-bottom:2px solid #fff}
+.home-tabs .live-tab{font-weight:900;color:#fff}
+#home .panel{border:0;border-radius:0;background:transparent;margin:0;padding:12px 16px}
+#home .panel:first-of-type{padding-top:6px}
+#home .panel h2{font-size:18px}
+#home .panel .muted{font-size:12px}
+#home .video-feed{display:grid;grid-template-columns:1fr;gap:0}
+#home .video-post{min-height:calc(100svh - 220px);border:0;border-radius:0;display:flex;flex-direction:column;justify-content:space-between;background:#080b12}
+#home .video-placeholder{flex:1;min-height:58svh;border-radius:0;background:radial-gradient(circle at 55% 40%,#27344e,#090b12 70%)}
+#home .video-info{padding:16px 18px 26px}
+#home .story-row{padding:8px 0}
+.live-directory{display:flex;gap:10px;overflow:auto;padding:8px 0}
+.live-room-card{flex:0 0 190px;border:1px solid #39445f;border-radius:16px;padding:12px;background:#151c2b;text-align:left}
+.live-room-card b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-room-card small{color:#b9c4dc}
+#loadingScreen{position:fixed;inset:0;z-index:1000;background:radial-gradient(ellipse at 50% 55%,#211b25 0,#09090d 70%);display:grid;place-items:center;transition:opacity .3s ease}
+.loading-dots{display:flex;gap:0;align-items:center}
+.loading-dots i{display:block;width:22px;height:22px;border-radius:50%;animation:gmPulse .85s infinite alternate}
+.loading-dots i:first-child{background:#25e3d0;transform:translateX(2px)}
+.loading-dots i:last-child{background:#f02b65;transform:translateX(-2px);animation-delay:.25s}
+@keyframes gmPulse{from{opacity:.55;transform:scale(.82)}to{opacity:1;transform:scale(1.12)}}
+@media(min-width:760px){body:has(#home.active) .app{max-width:none}.home-tabs{justify-content:center}.home-feed-shell{max-width:760px;margin:auto}}
 </style>
 </head>
-<body><main class="app">
+<body><div id="loadingScreen" aria-label="Loading G.M LITE"><div class="loading-dots"><i></i><i></i></div></div><main class="app">
 <header class="top"><div class="brand">G.M <span>LITE</span></div><div class="top-actions"><button class="round-btn" id="searchOpen" aria-label="Search">⌕</button><button class="round-btn" id="aboutOpen" aria-label="About the founders">i</button><button id="loginOpen">Log in</button></div></header>
 <section class="hero"><div class="mark">GM</div><div class="eyebrow">GOODCY & MICKY · CREATE · WATCH · CONNECT</div><h1>Your world, in motion.</h1><p>Watch entertaining videos, share your moments, create edits and stay connected with friends.</p></section>
 <nav class="nav" aria-label="Main navigation">
 <button class="active" data-page="home">Home</button><button data-page="friends">Friends</button><button data-page="community">Groups</button><button data-page="discover">Discover</button><button data-page="create">Create +</button><button data-page="profile">Profile</button><button data-page="about">About</button><button data-page="settings">Settings</button>
 </nav>
-<section id="home" class="section active">
-<div class="panel"><div class="row"><div><div class="eyebrow">LIVE NOW</div><h2>Go Live & watch together</h2></div><button class="cta" data-go="live">● Live</button></div><p class="muted">Join live conversations and creator broadcasts. Live streaming setup will be connected to a streaming service.</p></div>
+<section id="home" class="section active"><div class="home-tabs"><button class="live-tab" data-go="live">▣ LIVE</button><button data-home-tab="stem">STEM</button><button data-home-tab="following">Following</button><button class="active" data-home-tab="for-you">For You</button><button id="homeSearch" aria-label="Search">⌕</button></div><div class="home-feed-shell">
+<div class="panel"><div class="row"><div><div class="eyebrow">LIVE NOW</div><h2>Creators who are live</h2></div><button class="cta" data-go="live">＋ Go Live</button></div><div id="liveDirectory" class="live-directory"><span class="muted">Checking live creators…</span></div></div>
 <div class="panel"><div class="row"><h2>Stories</h2><button data-go="friends">Your friends</button></div><div class="story-row"><div class="story"><div class="story-ring"><span>＋</span></div>Add status</div><div class="story"><div class="story-ring"><span>G</span></div>Goodcy</div><div class="story"><div class="story-ring"><span>M</span></div>Micky</div><div class="story"><div class="story-ring"><span>🎬</span></div>Creators</div></div></div>
-<div class="panel"><div class="row"><h2>For you</h2><button id="feedRefresh">Refresh ↻</button></div><p class="muted">Videos and entertainment from the G.M LITE community.</p><div id="videoFeed" class="video-feed"><article class="video-post"><div class="video-placeholder"><div><button aria-label="Play preview">▶</button><h3>Your video feed starts here</h3><p class="muted">Create a video post or explore community content.</p></div></div><div class="video-info"><b>Welcome to G.M LITE</b><p class="muted">Goodcy & Micky · Creator community</p></div></article></div></div>
+<div class="panel"><div class="row"><h2>For You</h2><button id="feedRefresh">↻</button></div><div id="videoFeed" class="video-feed"><article class="video-post"><div class="video-placeholder"><div><button aria-label="Play preview">▶</button><h3>Your video feed starts here</h3><p class="muted">Create a video post or explore community content.</p></div></div><div class="video-info"><b>Welcome to G.M LITE</b><p class="muted">Goodcy & Micky · Creator community</p></div></article></div></div>
 </section>
 <section id="community" class="section">
 <div class="panel"><div class="eyebrow">CREATOR NETWORK</div><h2>Community.</h2><p class="muted">Discover edits. Find creators. Share your own.</p><div class="chips" id="feedFilters"><button class="chip active" data-filter="For You">For You</button><button class="chip" data-filter="Latest">Latest</button><button class="chip" data-filter="Trending">Trending</button><button class="chip" data-filter="Editors">Editors</button></div><div id="localFeed" class="feed-list"></div><div class="panel"><b>Community feed</b><p class="muted">Your G.M LITE posts appear here on this device. Cloud publishing, cross-device feeds and public creator accounts need a secure backend.</p><span class="status">Local preview feed · Cloud sync not connected</span></div><button class="cta" data-go="create">＋ Create an edit</button></div>
@@ -115,7 +144,7 @@ body{min-height:100svh;overflow-x:hidden}
 </main>
 <nav class="bottom" aria-label="Quick navigation"><button class="active" data-page="home"><b>⌂</b>Home</button><button data-page="friends"><b>♡</b>Friends</button><button data-page="create"><b>＋</b>Create</button><button data-page="community"><b>▦</b>Groups</button><button data-page="profile"><b>◉</b>Profile</button></nav>
 <aside id="updateBanner" class="update-banner hidden" role="status" aria-live="polite"><div class="eyebrow">G.M LITE · NEW VERSION</div><h3>Update available</h3><p id="updateSummary">A newer version of G.M LITE is ready.</p><p><b>What’s new:</b> Community feed improvements, creator posts and saved media previews.</p><div class="update-actions"><button id="applyUpdate" class="cta">Update now</button><button id="laterUpdate" class="update-later">Later</button></div></aside>
-<div id="loginModal" class="modal-backdrop hidden"><div class="modal-card"><div class="row"><h2>Welcome to G.M LITE</h2><button class="round-btn" id="loginClose">×</button></div><p class="muted">Sign in to create your profile and connect with friends.</p><input id="loginName" class="search" placeholder="Your display name"><input id="loginEmail" class="search" type="email" placeholder="Email address"><button class="cta" id="demoLogin">Continue</button><p class="notice">AuthKit sign-in is not connected yet. This preview stores a local demo profile only; it does not create a secure online account.</p></div></div>
+<div id="loginModal" class="modal-backdrop hidden"><div class="modal-card"><div class="row"><h2>Welcome to G.M LITE</h2><button class="round-btn" id="loginClose">×</button></div><p class="muted">Sign in securely to go live, watch broadcasts and connect with the G.M LITE community.</p><input id="workosClientId" class="search" placeholder="WorkOS Client ID (client_…)" autocomplete="off"><button class="cta" id="workosSignIn">Continue with WorkOS</button><button id="workosSignUp">Create account</button><p class="notice">Use your public WorkOS Client ID here. It is not a secret. The same Client ID must be configured as WORKOS_CLIENT_ID in the existing Vercel project. Never enter an API secret here.</p></div></div>
 <div id="searchModal" class="modal-backdrop hidden"><div class="modal-card"><div class="row"><h2>Search G.M LITE</h2><button class="round-btn" id="searchClose">×</button></div><input id="globalSearch" class="search" placeholder="Search videos, people, groups, topics…"><div id="searchResults" class="muted">Type to search available preview content.</div></div></div>
 <div id="sleepOverlay" class="hidden" style="position:fixed;inset:0;z-index:30;background:#05060c;display:grid;place-items:center;text-align:center;padding:25px"><div><p class="eyebrow">G.M LITE · REST MODE</p><h2>Taking a quiet moment.</h2><p class="muted">The page is dimmed. Your device is not asleep.</p><button id="wakeBtn">Wake G.M LITE</button></div></div>
 <script>
@@ -138,7 +167,7 @@ document.getElementById('sleepToggle').onclick=()=>document.getElementById('slee
 function openModal(id){document.getElementById(id).classList.remove('hidden')}function closeModal(id){document.getElementById(id).classList.add('hidden')}
 document.getElementById('aboutOpen').onclick=()=>showPage('about');
 document.getElementById('loginOpen').onclick=()=>openModal('loginModal');document.getElementById('profileLogin').onclick=()=>openModal('loginModal');document.getElementById('loginClose').onclick=()=>closeModal('loginModal');
-document.getElementById('demoLogin').onclick=()=>{const name=document.getElementById('loginName').value.trim(),email=document.getElementById('loginEmail').value.trim();if(!name||!email){alert('Enter your name and email to continue.');return}const user={name,email};localStorage.setItem('gmLiteProfile',JSON.stringify(user));renderProfile();closeModal('loginModal');showPage('profile')};
+document.getElementById('demoLogin')?.remove();
 function renderProfile(){try{const u=JSON.parse(localStorage.getItem('gmLiteProfile')||'null');if(u){document.getElementById('profileName').textContent=u.name;document.getElementById('profileEmail').textContent=u.email;document.getElementById('profileAvatar').textContent=u.name.slice(0,1).toUpperCase();document.getElementById('loginOpen').textContent='Profile'}}catch(e){}}renderProfile();
 document.getElementById('searchOpen').onclick=()=>openModal('searchModal');document.getElementById('searchClose').onclick=()=>closeModal('searchModal');
 document.getElementById('globalSearch').oninput=e=>{const q=e.target.value.toLowerCase();const matches=['Goodcy','Micky','G.M LITE videos','Creator community','Groups','Live streams','Video editing'].filter(x=>x.toLowerCase().includes(q));document.getElementById('searchResults').textContent=matches.length?matches.join(' · '):'No matching preview results. A full search index will be connected with the backend.'};
@@ -186,4 +215,111 @@ if('serviceWorker'in navigator){
   }catch(error){console.warn('G.M LITE update check failed',error)}
  });
 }
+</script>
+<script type="module">
+const authKitUrl='https://esm.sh/@workos-inc/authkit-js@0.10.0';
+const liveKitUrl='https://esm.sh/livekit-client@2.15.6';
+let authkit=null, LK=null, liveRoom=null, activeRoomName=null, liveRole=null, chatTimer=null;
+const $=id=>document.getElementById(id);
+const setLoading=()=>{$('loadingScreen')?.classList.remove('hidden')};
+function hideLoading(){const el=$('loadingScreen');if(el){el.style.opacity='0';setTimeout(()=>el.remove(),350)}}
+setTimeout(hideLoading,1500);
+function clientId(){return localStorage.getItem('gmLiteWorkOSClientId')||$('workosClientId')?.value.trim()||''}
+async function getAuth(){
+ const id=clientId(); if(!id)throw new Error('Enter your WorkOS Client ID first.');
+ if(!authkit){const {createClient}=await import(authKitUrl);authkit=await createClient(id,{redirectUri:location.origin+location.pathname});}
+ return authkit;
+}
+async function accessToken(){const a=await getAuth();return await a.getAccessToken()}
+async function api(path,opts={}){
+ const headers={'Content-Type':'application/json',...(opts.headers||{})};
+ if(opts.auth!==false)headers.Authorization='Bearer '+await accessToken();
+ const response=await fetch('/api/live'+path,{...opts,headers});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||('Request failed ('+response.status+')'));
+ return data;
+}
+function renderProfileFromAuth(user){
+ if(!user)return;
+ const name=[user.firstName,user.lastName].filter(Boolean).join(' ')||user.email||'G.M LITE Member';
+ $('profileName').textContent=name;$('profileEmail').textContent=user.email||'Signed in with WorkOS';
+ $('profileAvatar').textContent=name.slice(0,1).toUpperCase();$('loginOpen').textContent='Profile';
+ $('liveHostName').textContent=name;
+}
+async function refreshAuth(){
+ try{const a=await getAuth();const user=a.getUser();if(user)renderProfileFromAuth(user);return user}catch{return null}
+}
+$('workosClientId')?.addEventListener('change',e=>localStorage.setItem('gmLiteWorkOSClientId',e.target.value.trim()));
+if($('workosClientId'))$('workosClientId').value=localStorage.getItem('gmLiteWorkOSClientId')||'';
+$('workosSignIn')?.addEventListener('click',async()=>{try{const id=$('workosClientId').value.trim();if(!id.startsWith('client_'))throw new Error('Enter a valid WorkOS Client ID beginning with client_.');localStorage.setItem('gmLiteWorkOSClientId',id);await (await getAuth()).signIn()}catch(e){alert(e.message)}});
+$('workosSignUp')?.addEventListener('click',async()=>{try{const id=$('workosClientId').value.trim();if(!id.startsWith('client_'))throw new Error('Enter a valid WorkOS Client ID beginning with client_.');localStorage.setItem('gmLiteWorkOSClientId',id);await (await getAuth()).signUp()}catch(e){alert(e.message)}});
+await refreshAuth();
+async function loadLiveRooms(){
+ const root=$('liveDirectory');if(!root)return;
+ try{const {rooms=[]}=await api('/rooms',{auth:false});root.innerHTML='';
+ if(!rooms.length){root.innerHTML='<span class="muted">No creators are live right now. Be the first to go live.</span>';return}
+ rooms.forEach(room=>{const b=document.createElement('button');b.className='live-room-card';const title=document.createElement('b');title.textContent='🔴 '+room.hostName;const sub=document.createElement('small');sub.textContent=(room.title||'Live now')+' · '+room.viewers+' watching';b.append(title,sub);b.onclick=()=>{showPage('live');joinLive(room.roomName,'viewer')};root.append(b)});
+ }catch(e){root.innerHTML='<span class="muted">Live service setup is not complete yet.</span>'}
+}
+await loadLiveRooms();setInterval(loadLiveRooms,12000);
+$('homeSearch')?.addEventListener('click',()=>$('searchOpen').click());
+document.querySelectorAll('[data-home-tab]').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('[data-home-tab]').forEach(x=>x.classList.remove('active'));btn.classList.add('active');
+ if(btn.dataset.homeTab==='following'){$('videoFeed').innerHTML='<div class="empty-feed">Sign in and follow creators to build your Following feed.</div>'}
+ else if(btn.dataset.homeTab==='stem'){$('videoFeed').innerHTML='<div class="empty-feed"><b>STEM</b><p>Science, technology, engineering and mathematics videos will appear here.</p></div>'}
+ else {$('videoFeed').innerHTML='<article class="video-post"><div class="video-placeholder"><div><button aria-label="Play preview">▶</button><h3>Your For You feed</h3><p class="muted">Your video content can be added here. Upload your first video using Create.</p></div></div><div class="video-info"><b>Welcome to G.M LITE</b><p class="muted">Goodcy & Micky · Creator community</p></div></article>'}
+}));
+async function connectRoom(roomName,role){
+ if(!LK){LK=await import(liveKitUrl)}
+ const tokenData=await api('/token',{method:'POST',body:JSON.stringify({roomName,role,displayName:authkit?.getUser()?.firstName||'G.M LITE Member'})});
+ liveRoom=new LK.Room({adaptiveStream:true,dynacast:true});
+ liveRoom.on(LK.RoomEvent.TrackSubscribed,(track,publication,participant)=>{
+   const target=track.kind==='video'?(role==='host'?'liveCameraVideo':'liveCameraVideo'):null;
+   if(target){const el=$(target);el.srcObject=null;track.attach(el);el.classList.remove('hidden');$('cameraPlaceholder').classList.add('hidden')}
+   else if(track.kind==='audio'){const audio=track.attach();audio.autoplay=true;document.body.append(audio)}
+ });
+ liveRoom.on(LK.RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(el=>el.remove()));
+ liveRoom.on(LK.RoomEvent.ParticipantConnected',()=>{});
+ await liveRoom.connect(tokenData.serverUrl,tokenData.token);
+ activeRoomName=roomName;liveRole=role;
+ $('liveViewerCount').textContent=String(liveRoom.remoteParticipants.size+1);
+ liveRoom.on(LK.RoomEvent.ParticipantConnected,()=>{$('liveViewerCount').textContent=String(liveRoom.remoteParticipants.size+1)});
+ liveRoom.on(LK.RoomEvent.ParticipantDisconnected,()=>{$('liveViewerCount').textContent=String(liveRoom.remoteParticipants.size+1)});
+ return liveRoom;
+}
+async function joinLive(roomName,role){
+ try{
+  await connectRoom(roomName,role);
+  if(role==='host'){
+   const tracks=await LK.createLocalTracks({audio:true,video:{facingMode:'user'}});
+   for(const track of tracks){await liveRoom.localParticipant.publishTrack(track);if(track.kind==='video'){const el=$('liveCameraVideo');track.attach(el);el.classList.remove('hidden');$('cameraPlaceholder').classList.add('hidden')}}
+   $('startLive').textContent='■ End LIVE';
+  }else{$('startLive').textContent='Watching LIVE';$('startLive').disabled=true}
+  $('liveNote')?.replaceChildren(document.createTextNode('PUBLIC LIVE · Connected to G.M LITE streaming'));
+  if(chatTimer)clearInterval(chatTimer);chatTimer=setInterval(loadChat,2500);await loadChat();
+ }catch(e){alert(e.message+'\nCheck WorkOS, Neon and LiveKit settings in Vercel.');if(liveRoom){liveRoom.disconnect();liveRoom=null}}
+}
+async function startPublicLive(){
+ try{const user=await refreshAuth();if(!user){openModal('loginModal');throw new Error('Sign in with WorkOS before starting a public LIVE broadcast.')}
+ const name=user.firstName||user.email?.split('@')[0]||'creator';
+ const room='gm-'+user.id.slice(-18).toLowerCase().replace(/[^a-z0-9-]/g,'');
+ await joinLive(room,'host');await loadLiveRooms();
+ }catch(e){if(e.message!=='Sign in with WorkOS before starting a public LIVE broadcast.')alert(e.message)}
+}
+$('startLive').onclick=startPublicLive;
+async function endPublicLive(){
+ try{if(liveRoom){liveRoom.localParticipant.trackPublications.forEach(pub=>pub.track?.stop());liveRoom.disconnect();liveRoom=null}
+ if(activeRoomName&&liveRole==='host')await api('/end',{method:'POST',body:JSON.stringify({roomName:activeRoomName})});
+ }catch(e){alert(e.message)}finally{activeRoomName=null;liveRole=null;clearInterval(chatTimer);$('liveCameraVideo').srcObject=null;$('liveCameraVideo').classList.add('hidden');$('cameraPlaceholder').classList.remove('hidden');$('startLive').disabled=false;$('startLive').textContent='● Start public LIVE';loadLiveRooms()}
+}
+$('leaveLive').onclick=async()=>{if(liveRoom)await endPublicLive();else{showPage('home')}};
+async function loadChat(){if(!activeRoomName)return;try{const {messages=[]}=await api('/'+encodeURIComponent(activeRoomName)+'/chat',{auth:false});const root=$('liveChatMessages');root.innerHTML='';messages.slice(-20).forEach(m=>{const line=document.createElement('div');line.className='live-chat-line';const b=document.createElement('b');b.textContent=m.name;line.append(b,document.createTextNode(' '+m.message));root.append(line)});root.scrollTop=root.scrollHeight}catch{}}
+$('sendLiveChat').onclick=async()=>{const input=$('liveChatInput');if(!input.value.trim()||!activeRoomName)return;try{await api('/'+encodeURIComponent(activeRoomName)+'/chat',{method:'POST',body:JSON.stringify({message:input.value.trim()})});input.value='';await loadChat()}catch(e){alert(e.message)}};
+$('liveGift').onclick=async()=>{if(!activeRoomName)return;try{await api('/'+encodeURIComponent(activeRoomName)+'/gifts',{method:'POST',body:JSON.stringify({gift:'heart'})});addLiveMessage('You','💗 sent a free heart')}catch(e){alert(e.message)}};
+$('shareScreen').onclick=async()=>{if(!liveRoom||liveRole!=='host'){alert('Start your public LIVE first.');return}try{await liveRoom.localParticipant.setScreenShareEnabled(true)}catch(e){alert(e.message||'Screen sharing is unavailable in this browser.')}};
+$('liveInvite').onclick=()=>{if(activeRoomName)navigator.clipboard?.writeText(location.origin+'/?live='+activeRoomName).then(()=>alert('Live link copied.')).catch(()=>alert('Copy the page link to invite viewers.'));else alert('Start a live broadcast first.')};
+$('liveShare').onclick=()=>{if(navigator.share)navigator.share({title:'G.M LITE LIVE',url:location.href});else $('liveInvite').click()};
+const queryLive=new URLSearchParams(location.search).get('live');if(queryLive){showPage('live');joinLive(queryLive,'viewer')}
+$('startLive').textContent='● Start public LIVE';
+$('liveNote')?.replaceChildren(document.createTextNode('Start a public broadcast to let other G.M LITE members watch from their devices.'));
 </script></body></html>
