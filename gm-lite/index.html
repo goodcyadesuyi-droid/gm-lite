@@ -21,6 +21,43 @@
 .live-split{display:grid;grid-template-rows:1fr 1fr;gap:3px;flex:1;min-height:48dvh}.live-camera,.live-game{position:relative;display:grid;place-items:center;overflow:hidden;background:#121a2b}.live-camera video{width:100%;height:100%;min-height:180px;object-fit:cover}.live-game video{width:100%;height:100%;min-height:180px;object-fit:cover}.live-placeholder{padding:22px;text-align:center;color:#dce4f8}.live-placeholder strong{display:block;font-size:16px;margin:8px}.live-tag{position:absolute;top:10px;left:10px;background:#070a12bd;padding:6px 9px;border-radius:8px;font-size:10px;letter-spacing:.5px}.live-ranking{position:absolute;left:12px;top:40%;z-index:2;background:#080b13a8;padding:10px;border-radius:12px;font-size:11px;line-height:1.8}.live-chat-overlay{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;max-height:140px;overflow:auto;pointer-events:auto;text-shadow:0 2px 5px #000}.live-chat-line{font-size:13px;line-height:1.35;margin:7px 0;color:#fff}.live-chat-line b{color:#c8b5ff;margin-right:5px}.live-reactions{position:absolute;right:15px;bottom:165px;z-index:4;display:grid;gap:8px}.live-reactions button{font-size:23px;background:#111827b9;border:1px solid #ffffff40;padding:7px;border-radius:50%;width:46px;height:46px}
 .live-controls{padding:12px;background:#0c111d;display:grid;gap:10px}.live-actions{display:flex;justify-content:space-around;gap:7px}.live-actions button{flex:1;padding:10px 5px;font-size:11px}.live-chat-form{display:flex;gap:8px}.live-chat-form input{min-width:0;flex:1;background:#202637;border:0;border-radius:99px;color:white;padding:13px 16px}.live-chat-form button{padding:10px 14px}.live-note{font-size:10px;color:#8d9ab5;text-align:center}.live-room .live-close{position:absolute;right:12px;top:12px;z-index:10;background:#080b12b9;border:1px solid #ffffff55}.live-room .live-start{background:linear-gradient(120deg,#d53d66,#883fbd);border:0}
 @media(max-width:680px){.live-room{margin:0 -13px;border-radius:0;border-left:0;border-right:0;min-height:calc(100dvh - 110px)}.live-stage{min-height:70dvh}.live-split{min-height:50dvh}.live-camera video,.live-game video{min-height:150px}.live-ranking{font-size:10px;top:43%;left:7px}.live-chat-overlay{max-height:115px}.live-reactions{bottom:155px;right:9px}}
+
+/* Full-screen responsive G.M LITE layout — preserve the existing visual identity */
+html,body{width:100%;min-height:100%;margin:0}
+body{min-height:100svh;overflow-x:hidden}
+.app{width:100%;max-width:none;min-height:100svh;margin:0;padding:14px clamp(14px,2.4vw,42px) calc(100px + env(safe-area-inset-bottom))}
+.top{left:0;right:0}
+.hero{width:100%;padding:clamp(28px,5vh,58px) 12px 28px}
+.section{width:100%}
+.section.active{width:100%}
+.panel{width:100%}
+.video-feed,.feed-list{width:100%}
+.video-post{width:100%}
+@media(min-width:900px){
+  .app{padding-left:clamp(24px,3vw,56px);padding-right:clamp(24px,3vw,56px)}
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .video-feed{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:680px){
+  .app{padding:8px 12px calc(92px + env(safe-area-inset-bottom))}
+  .hero{padding:24px 6px 20px}
+  .section,.section.active{width:100%}
+  .panel{border-radius:18px}
+}
+/* LIVE opens as a true edge-to-edge, full-viewport experience */
+#live.section.active{position:fixed;inset:0;z-index:30;display:block;width:100vw;height:100dvh;min-height:100dvh;overflow:hidden;padding:0;background:#05070d}
+#live .live-room{display:flex;flex-direction:column;width:100%;height:100dvh;min-height:100dvh;margin:0;border:0;border-radius:0;overflow:hidden}
+#live .live-stage{display:flex;flex:1;flex-direction:column;min-height:0;height:auto}
+#live .live-split{flex:1;min-height:0;grid-template-rows:1fr 1fr}
+#live .live-camera,#live .live-game{min-height:0}
+#live .live-camera video,#live .live-game video{width:100%;height:100%;min-height:0;object-fit:cover}
+#live .live-controls{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+#live .live-note{max-width:100%;padding:0 6px}
+@media(min-width:760px){
+  #live .live-split{grid-template-columns:1fr 1fr;grid-template-rows:1fr}
+  #live .live-controls{padding-left:clamp(18px,4vw,64px);padding-right:clamp(18px,4vw,64px)}
+}
+
 </style>
 </head>
 <body><main class="app">
