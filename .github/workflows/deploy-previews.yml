@@ -1,14 +1,17 @@
-name: Deploy G.M LITE and G.M Intel Company previews
+name: Deploy G.M LITE preview
 on:
   push:
     branches: [main]
+    paths:
+      - "gm-lite/**"
+      - ".github/workflows/deploy-previews.yml"
   workflow_dispatch:
 permissions:
   contents: read
   pages: write
   id-token: write
 concurrency:
-  group: github-pages
+  group: gm-lite-pages
   cancel-in-progress: true
 jobs:
   deploy:
@@ -17,14 +20,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout G.M LITE source
         uses: actions/checkout@v4
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Upload both preview sites
+      - name: Upload G.M LITE app only
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: gm-lite
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
