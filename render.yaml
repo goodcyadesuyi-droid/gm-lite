@@ -28,4 +28,4 @@ services:
       - key: LIVEKIT_API_SECRET
         sync: false
       - key: CORS_ORIGIN
-        value: "*"
+        sync: false
