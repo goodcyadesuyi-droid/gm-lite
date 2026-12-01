@@ -247,6 +247,7 @@ const setLoading=()=>{$('loadingScreen')?.classList.remove('hidden')};
 function hideLoading(){const el=$('loadingScreen');if(el){el.style.opacity='0';setTimeout(()=>el.remove(),350)}}
 setTimeout(hideLoading,1500);
 function clientId(){return localStorage.getItem('gmLiteWorkOSClientId')||$('workosClientId')?.value.trim()||''}
+async function loadWorkOSConfig(){try{const response=await fetch('/api/config',{cache:'no-store'});if(!response.ok)return;const config=await response.json();if(config.workosClientId){localStorage.setItem('gmLiteWorkOSClientId',config.workosClientId);if($('workosClientId'))$('workosClientId').value=config.workosClientId;}}catch(error){console.warn('G.M LITE AuthKit configuration could not be loaded',error)}}
 async function getAuth(){
  const id=clientId(); if(!id)throw new Error('Enter your WorkOS Client ID first.');
  if(!authkit){const {createClient}=await import(authKitUrl);authkit=await createClient(id,{redirectUri:location.origin+location.pathname});}
@@ -273,6 +274,7 @@ async function refreshAuth(){
 }
 $('workosClientId')?.addEventListener('change',e=>localStorage.setItem('gmLiteWorkOSClientId',e.target.value.trim()));
 if($('workosClientId'))$('workosClientId').value=localStorage.getItem('gmLiteWorkOSClientId')||'';
+loadWorkOSConfig();
 $('workosSignIn')?.addEventListener('click',async()=>{try{const id=$('workosClientId').value.trim();if(!id.startsWith('client_'))throw new Error('Enter a valid WorkOS Client ID beginning with client_.');localStorage.setItem('gmLiteWorkOSClientId',id);await (await getAuth()).signIn()}catch(e){alert(e.message)}});
 $('workosSignUp')?.addEventListener('click',async()=>{try{const id=$('workosClientId').value.trim();if(!id.startsWith('client_'))throw new Error('Enter a valid WorkOS Client ID beginning with client_.');localStorage.setItem('gmLiteWorkOSClientId',id);await (await getAuth()).signUp()}catch(e){alert(e.message)}});
 await refreshAuth();
