@@ -5,6 +5,7 @@ import rateLimit from 'express-rate-limit';
 import pg from 'pg';
 import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
 import { randomUUID } from 'node:crypto';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 const app = express();
 const PORT = Number(process.env.PORT || 10000);
@@ -15,6 +16,33 @@ const pool = process.env.DATABASE_URL ? new Pool({
   max: 5
 }) : null;
 const livekitReady = Boolean(process.env.LIVEKIT_URL && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET);
+const allowedOrigins = (process.env.CORS_ORIGIN || '').split(',').map(x => x.trim()).filter(Boolean);
+let workosDiscovery;
+let workosJwks;
+
+async function authenticatedUser(req, res, next) {
+  try {
+    const clientId = process.env.WORKOS_CLIENT_ID;
+    if (!clientId) return res.status(503).json({ error: 'Authentication is not configured. Set WORKOS_CLIENT_ID before enabling account actions.' });
+    const match = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i);
+    if (!match) return res.status(401).json({ error: 'Sign in to G.M LITE to continue.' });
+    if (!workosDiscovery) {
+      workosDiscovery = fetch(`https://api.workos.com/user_management/${encodeURIComponent(clientId)}/.well-known/openid-configuration`)
+        .then(async response => { if (!response.ok) throw new Error('WorkOS discovery failed'); return response.json(); });
+    }
+    const config = await workosDiscovery;
+    if (!workosJwks) workosJwks = createRemoteJWKSet(new URL(config.jwks_uri));
+    const { payload } = await jwtVerify(match[1], workosJwks, { issuer: config.issuer });
+    if (payload.client_id !== clientId || typeof payload.sub !== 'string' || !payload.sub) {
+      return res.status(401).json({ error: 'Your sign-in session could not be verified.' });
+    }
+    req.member = { id: payload.sub, name: clean(payload.name || payload.email || 'G.M LITE Member', 48) || 'G.M LITE Member' };
+    return next();
+  } catch (error) {
+    console.error('G.M LITE AuthKit verification:', error.message);
+    return res.status(401).json({ error: 'Your sign-in session is invalid or expired. Please sign in again.' });
+  }
+}
 const roomService = livekitReady ? new RoomServiceClient(
   process.env.LIVEKIT_URL.replace('wss://','https://').replace('ws://','http://'),
   process.env.LIVEKIT_API_KEY,
@@ -46,7 +74,16 @@ if (pool) {
 }
 app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(cors({ origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map(x=>x.trim()) : '*', methods:['GET','POST','OPTIONS'], allowedHeaders:['Content-Type','Authorization'] }));
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin) return callback(null, true); // same-origin and non-browser requests
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error('Origin not allowed'));
+  },
+  methods: ['GET','POST','OPTIONS'],
+  allowedHeaders: ['Content-Type','Authorization'],
+  optionsSuccessStatus: 204
+}));
 app.use(express.json({ limit:'32kb' }));
 app.use('/api/', rateLimit({ windowMs:60_000, limit:100, standardHeaders:true, legacyHeaders:false }));
 
@@ -75,12 +112,12 @@ app.get('/api/live/rooms', requireLiveKit, async (req,res) => {
   } catch(e) { console.error('list rooms',e); res.status(502).json({error:'Could not retrieve live rooms'}); }
 });
 
-app.post('/api/live/token', requireLiveKit, async (req,res) => {
+app.post('/api/live/token', authenticatedUser, requireLiveKit, dbReady, async (req,res) => {
   try {
     const role = req.body?.role === 'host' ? 'host' : 'viewer';
     const roomName = safeRoom(req.body?.roomName);
-    const identity = guestIdentity(req.body?.identity || 'guest-'+randomUUID().slice(0,8));
-    const displayName = clean(req.body?.displayName || 'G.M LITE Guest',48) || 'G.M LITE Guest';
+    const identity = req.member.id;
+    const displayName = clean(req.member.name, 48) || 'G.M LITE Member';
     if(!roomName) return res.status(400).json({error:'A valid room name is required'});
     if(role==='host' && pool) {
       const title = clean(req.body?.title || displayName+' is live',100) || displayName+' is live';
@@ -92,9 +129,9 @@ app.post('/api/live/token', requireLiveKit, async (req,res) => {
   } catch(e) { console.error('token',e); res.status(500).json({error:'Could not create a live room token'}); }
 });
 
-app.post('/api/live/end', requireLiveKit, dbReady, async (req,res) => {
+app.post('/api/live/end', authenticatedUser, requireLiveKit, dbReady, async (req,res) => {
   const roomName=safeRoom(req.body?.roomName);
-  const identity=guestIdentity(req.body?.identity);
+  const identity=req.member.id;
   if(!roomName) return res.status(400).json({error:'Room name required'});
   try {
     const q=await pool.query("UPDATE live_sessions SET status='ended',ended_at=NOW() WHERE room_name=$1 AND host_identity=$2 AND status='live' RETURNING room_name",[roomName,identity]);
@@ -109,15 +146,15 @@ app.get('/api/live/:roomName/chat', dbReady, async (req,res) => {
   try { const q=await pool.query('SELECT sender_name AS name,message,created_at FROM live_chat WHERE room_name=$1 ORDER BY created_at DESC LIMIT 50',[room]); res.json({messages:q.rows.reverse()}); }
   catch(e){res.status(500).json({error:'Could not load chat'});}
 });
-app.post('/api/live/:roomName/chat', dbReady, async (req,res) => {
-  const room=safeRoom(req.params.roomName), name=clean(req.body?.name||'Guest',48), identity=guestIdentity(req.body?.identity), message=clean(req.body?.message,500);
+app.post('/api/live/:roomName/chat', authenticatedUser, dbReady, async (req,res) => {
+  const room=safeRoom(req.params.roomName), name=req.member.name, identity=req.member.id, message=clean(req.body?.message,500);
   if(!message) return res.status(400).json({error:'Message is empty'});
   try { const q=await pool.query('INSERT INTO live_chat(room_name,sender_identity,sender_name,message) VALUES($1,$2,$3,$4) RETURNING sender_name AS name,message,created_at',[room,identity,name,message]); res.status(201).json({message:q.rows[0]}); }
   catch(e){res.status(500).json({error:'Could not save chat message'});}
 });
 
-app.post('/api/live/:roomName/gifts', dbReady, async (req,res) => {
-  const room=safeRoom(req.params.roomName), name=clean(req.body?.name||'Guest',48), identity=guestIdentity(req.body?.identity), gift=clean(req.body?.gift||'heart',24);
+app.post('/api/live/:roomName/gifts', authenticatedUser, dbReady, async (req,res) => {
+  const room=safeRoom(req.params.roomName), name=req.member.name, identity=req.member.id, gift=clean(req.body?.gift||'heart',24);
   const allowed={heart:1,star:5,fire:10,crown:25};
   if(!(gift in allowed)) return res.status(400).json({error:'Unknown gift'});
   try { const q=await pool.query('INSERT INTO live_gifts(room_name,sender_identity,sender_name,gift_type,gift_value) VALUES($1,$2,$3,$4,$5) RETURNING gift_type,gift_value,created_at',[room,identity,name,gift,allowed[gift]]); res.status(201).json({ok:true,gift:q.rows[0],note:'These are free demo gifts; no payment was charged.'}); }
