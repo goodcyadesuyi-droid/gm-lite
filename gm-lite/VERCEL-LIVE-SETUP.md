@@ -57,3 +57,8 @@ Never commit `.env` files or paste secret keys into chat.
 6. Redeploy the existing Vercel project and test with two separate devices: one host starts LIVE; the second signs in and joins from the Home LIVE row.
 
 Do not mark public LIVE as production-ready until both devices can see/hear each other, chat persists, and ending the host stream removes the room from Home.
+
+
+## Separate Render LIVE API security
+
+The Render API now verifies WorkOS AuthKit bearer access tokens for LIVE token issuance, ending a broadcast, posting chat messages and sending gifts. Configure `WORKOS_CLIENT_ID` on the Render service using the same WorkOS application as the web app. The API obtains the issuer/JWKS metadata from WorkOS and checks the token issuer, signature, client ID and subject. Do not accept client-supplied identities or display names for authenticated actions. `CORS_ORIGIN` is an explicit comma-separated production-origin allowlist; when empty, browser cross-origin requests are denied while same-origin/non-browser requests remain possible. Set it to the exact G.M LITE origin when the frontend and API are hosted separately.
