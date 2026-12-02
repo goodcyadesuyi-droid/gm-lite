@@ -21,6 +21,8 @@ services:
         fromDatabase:
           name: gm-lite-live-db
           property: connectionString
+      - key: WORKOS_CLIENT_ID
+        sync: false
       - key: LIVEKIT_URL
         sync: false
       - key: LIVEKIT_API_KEY
