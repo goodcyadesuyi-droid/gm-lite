@@ -4,7 +4,6 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import pg from 'pg';
 import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
-import { randomUUID } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 const app = express();
@@ -24,7 +23,7 @@ async function authenticatedUser(req, res, next) {
   try {
     const clientId = process.env.WORKOS_CLIENT_ID;
     if (!clientId) return res.status(503).json({ error: 'Authentication is not configured. Set WORKOS_CLIENT_ID before enabling account actions.' });
-    const match = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i);
+    const match = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ error: 'Sign in to G.M LITE to continue.' });
     if (!workosDiscovery) {
       workosDiscovery = fetch(`https://api.workos.com/user_management/${encodeURIComponent(clientId)}/.well-known/openid-configuration`)
@@ -91,7 +90,6 @@ const requireLiveKit = (req,res,next) => livekitReady ? next() : res.status(503)
 const dbReady = (req,res,next) => pool ? next() : res.status(503).json({error:'Database is not configured yet. Add DATABASE_URL to the backend environment.'});
 const clean = (v,max=80) => String(v ?? '').replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,max);
 const safeRoom = v => clean(v,48).toLowerCase().replace(/[^a-z0-9-]/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
-const guestIdentity = v => clean(v,64).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,64) || 'guest';
 
 app.get('/health', (req,res) => res.json({ok:true,service:'gm-lite-live-api',livekitConfigured:livekitReady,databaseConfigured:Boolean(pool)}));
 
@@ -119,9 +117,16 @@ app.post('/api/live/token', authenticatedUser, requireLiveKit, dbReady, async (r
     const identity = req.member.id;
     const displayName = clean(req.member.name, 48) || 'G.M LITE Member';
     if(!roomName) return res.status(400).json({error:'A valid room name is required'});
-    if(role==='host' && pool) {
+    if (role === 'host') {
+      const current = await pool.query('SELECT host_identity,status FROM live_sessions WHERE room_name=$1', [roomName]);
+      if (current.rows[0] && current.rows[0].status === 'live' && current.rows[0].host_identity !== identity) {
+        return res.status(409).json({ error: 'That LIVE room is already owned by another creator.' });
+      }
       const title = clean(req.body?.title || displayName+' is live',100) || displayName+' is live';
       await pool.query(`INSERT INTO live_sessions(room_name,title,host_identity,host_name,status) VALUES($1,$2,$3,$4,'live') ON CONFLICT(room_name) DO UPDATE SET title=EXCLUDED.title,host_identity=EXCLUDED.host_identity,host_name=EXCLUDED.host_name,status='live',started_at=NOW(),ended_at=NULL`,[roomName,title,identity,displayName]);
+    } else {
+      const active = await pool.query("SELECT 1 FROM live_sessions WHERE room_name=$1 AND status='live'", [roomName]);
+      if (!active.rowCount) return res.status(404).json({ error: 'This LIVE room is not active.' });
     }
     const at = new AccessToken(process.env.LIVEKIT_API_KEY,process.env.LIVEKIT_API_SECRET,{identity,name:displayName,ttl:'2h'});
     at.addGrant({roomJoin:true,room:roomName,canPublish:role==='host',canSubscribe:true,canPublishData:true});
