@@ -73,6 +73,13 @@ if (pool) {
 }
 app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && !allowedOrigins.includes(origin)) {
+    return res.status(403).json({ error: 'This website is not allowed to access the G.M LITE LIVE API.' });
+  }
+  return next();
+});
 app.use(cors({
   origin(origin, callback) {
     if (!origin) return callback(null, true); // same-origin and non-browser requests
