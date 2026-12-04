@@ -155,22 +155,37 @@ app.post('/api/live/end', authenticatedUser, requireLiveKit, dbReady, async (req
 
 app.get('/api/live/:roomName/chat', dbReady, async (req,res) => {
   const room=safeRoom(req.params.roomName);
-  try { const q=await pool.query('SELECT sender_name AS name,message,created_at FROM live_chat WHERE room_name=$1 ORDER BY created_at DESC LIMIT 50',[room]); res.json({messages:q.rows.reverse()}); }
-  catch(e){res.status(500).json({error:'Could not load chat'});}
+  if(!room) return res.status(400).json({error:'A valid room name is required'});
+  try {
+    const active=await pool.query("SELECT 1 FROM live_sessions WHERE room_name=$1 AND status='live'",[room]);
+    if(!active.rowCount) return res.status(404).json({error:'This LIVE room is not active.'});
+    const q=await pool.query('SELECT sender_name AS name,message,created_at FROM live_chat WHERE room_name=$1 ORDER BY created_at DESC LIMIT 50',[room]);
+    res.json({messages:q.rows.reverse()});
+  } catch(e){res.status(500).json({error:'Could not load chat'});}
 });
 app.post('/api/live/:roomName/chat', authenticatedUser, dbReady, async (req,res) => {
   const room=safeRoom(req.params.roomName), name=req.member.name, identity=req.member.id, message=clean(req.body?.message,500);
+  if(!room) return res.status(400).json({error:'A valid room name is required'});
   if(!message) return res.status(400).json({error:'Message is empty'});
-  try { const q=await pool.query('INSERT INTO live_chat(room_name,sender_identity,sender_name,message) VALUES($1,$2,$3,$4) RETURNING sender_name AS name,message,created_at',[room,identity,name,message]); res.status(201).json({message:q.rows[0]}); }
-  catch(e){res.status(500).json({error:'Could not save chat message'});}
+  try {
+    const active=await pool.query("SELECT 1 FROM live_sessions WHERE room_name=$1 AND status='live'",[room]);
+    if(!active.rowCount) return res.status(404).json({error:'This LIVE room is not active.'});
+    const q=await pool.query('INSERT INTO live_chat(room_name,sender_identity,sender_name,message) VALUES($1,$2,$3,$4) RETURNING sender_name AS name,message,created_at',[room,identity,name,message]);
+    res.status(201).json({message:q.rows[0]});
+  } catch(e){res.status(500).json({error:'Could not save chat message'});}
 });
 
 app.post('/api/live/:roomName/gifts', authenticatedUser, dbReady, async (req,res) => {
   const room=safeRoom(req.params.roomName), name=req.member.name, identity=req.member.id, gift=clean(req.body?.gift||'heart',24);
   const allowed={heart:1,star:5,fire:10,crown:25};
+  if(!room) return res.status(400).json({error:'A valid room name is required'});
   if(!(gift in allowed)) return res.status(400).json({error:'Unknown gift'});
-  try { const q=await pool.query('INSERT INTO live_gifts(room_name,sender_identity,sender_name,gift_type,gift_value) VALUES($1,$2,$3,$4,$5) RETURNING gift_type,gift_value,created_at',[room,identity,name,gift,allowed[gift]]); res.status(201).json({ok:true,gift:q.rows[0],note:'These are free demo gifts; no payment was charged.'}); }
-  catch(e){res.status(500).json({error:'Could not record gift'});}
+  try {
+    const active=await pool.query("SELECT 1 FROM live_sessions WHERE room_name=$1 AND status='live'",[room]);
+    if(!active.rowCount) return res.status(404).json({error:'This LIVE room is not active.'});
+    const q=await pool.query('INSERT INTO live_gifts(room_name,sender_identity,sender_name,gift_type,gift_value) VALUES($1,$2,$3,$4,$5) RETURNING gift_type,gift_value,created_at',[room,identity,name,gift,allowed[gift]]);
+    res.status(201).json({ok:true,gift:q.rows[0],note:'These are free demo gifts; no payment was charged.'});
+  } catch(e){res.status(500).json({error:'Could not record gift'});}
 });
 app.get('/api/live/leaderboard', dbReady, async (req,res) => {
   try { const q=await pool.query(`SELECT sender_identity AS identity,sender_name AS name,SUM(gift_value)::int AS points,COUNT(*)::int AS gifts FROM live_gifts WHERE created_at>NOW()-INTERVAL '7 days' GROUP BY sender_identity,sender_name ORDER BY points DESC LIMIT 20`); res.json({leaderboard:q.rows}); }
