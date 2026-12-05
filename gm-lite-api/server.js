@@ -125,12 +125,19 @@ app.post('/api/live/token', authenticatedUser, requireLiveKit, dbReady, async (r
     const displayName = clean(req.member.name, 48) || 'G.M LITE Member';
     if(!roomName) return res.status(400).json({error:'A valid room name is required'});
     if (role === 'host') {
-      const current = await pool.query('SELECT host_identity,status FROM live_sessions WHERE room_name=$1', [roomName]);
-      if (current.rows[0] && current.rows[0].status === 'live' && current.rows[0].host_identity !== identity) {
+      const title = clean(req.body?.title || displayName+' is live',100) || displayName+' is live';
+      // Claim the room atomically: a concurrent request from another creator
+      // must not pass a prior SELECT and overwrite the active host.
+      const claimed = await pool.query(`INSERT INTO live_sessions(room_name,title,host_identity,host_name,status)
+        VALUES($1,$2,$3,$4,'live')
+        ON CONFLICT(room_name) DO UPDATE SET
+          title=EXCLUDED.title,host_identity=EXCLUDED.host_identity,
+          host_name=EXCLUDED.host_name,status='live',started_at=NOW(),ended_at=NULL
+        WHERE live_sessions.status='ended' OR live_sessions.host_identity=EXCLUDED.host_identity
+        RETURNING room_name`,[roomName,title,identity,displayName]);
+      if (!claimed.rowCount) {
         return res.status(409).json({ error: 'That LIVE room is already owned by another creator.' });
       }
-      const title = clean(req.body?.title || displayName+' is live',100) || displayName+' is live';
-      await pool.query(`INSERT INTO live_sessions(room_name,title,host_identity,host_name,status) VALUES($1,$2,$3,$4,'live') ON CONFLICT(room_name) DO UPDATE SET title=EXCLUDED.title,host_identity=EXCLUDED.host_identity,host_name=EXCLUDED.host_name,status='live',started_at=NOW(),ended_at=NULL`,[roomName,title,identity,displayName]);
     } else {
       const active = await pool.query("SELECT 1 FROM live_sessions WHERE room_name=$1 AND status='live'", [roomName]);
       if (!active.rowCount) return res.status(404).json({ error: 'This LIVE room is not active.' });
