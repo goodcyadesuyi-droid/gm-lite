@@ -32,7 +32,7 @@ Open the Neon SQL Editor for the production database and run the complete conten
 
 ## API routes
 
-- `GET /api/live/health` — reports which integrations are configured; no secrets returned.
+- `GET /health` — lightweight liveness probe; confirms the Node process can answer HTTP requests.\n- `GET /health/ready` — dependency-aware readiness probe; checks a real PostgreSQL query plus WorkOS and LiveKit configuration. Returns HTTP 200 only when all three are ready, otherwise HTTP 503. It never exposes credentials or connection details.
 - `GET /api/live/rooms` — active broadcasts and participant counts.
 - `POST /api/live/token` — issue a host or viewer LiveKit token (WorkOS auth required).
 - `POST /api/live/end` — end a host's own broadcast (WorkOS auth required).
