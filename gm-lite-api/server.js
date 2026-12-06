@@ -23,7 +23,7 @@ async function authenticatedUser(req, res, next) {
   try {
     const clientId = process.env.WORKOS_CLIENT_ID;
     if (!clientId) return res.status(503).json({ error: 'Authentication is not configured. Set WORKOS_CLIENT_ID before enabling account actions.' });
-    const match = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
+    const match = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i);
     if (!match) return res.status(401).json({ error: 'Sign in to G.M LITE to continue.' });
     if (!workosDiscovery) {
       workosDiscovery = fetch(`https://api.workos.com/user_management/${encodeURIComponent(clientId)}/.well-known/openid-configuration`)
@@ -82,7 +82,7 @@ app.use((req, res, next) => {
 });
 app.use(cors({
   origin(origin, callback) {
-    if (!origin) return callback(null, true); // same-origin and non-browser requests
+    if (!origin) return callback(null, true);
     if (allowedOrigins.includes(origin)) return callback(null, true);
     return callback(new Error('Origin not allowed'));
   },
@@ -95,10 +95,35 @@ app.use('/api/', rateLimit({ windowMs:60_000, limit:100, standardHeaders:true, l
 
 const requireLiveKit = (req,res,next) => livekitReady ? next() : res.status(503).json({error:'Live streaming is not configured yet. Add LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET to the backend environment.'});
 const dbReady = (req,res,next) => pool ? next() : res.status(503).json({error:'Database is not configured yet. Add DATABASE_URL to the backend environment.'});
-const clean = (v,max=80) => String(v ?? '').replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,max);
+const clean = (v,max=80) => String(v ?? '').replace(/[<>\\u0000-\\u001f]/g,'').trim().slice(0,max);
 const safeRoom = v => clean(v,48).toLowerCase().replace(/[^a-z0-9-]/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
 
-app.get('/health', (req,res) => res.json({ok:true,service:'gm-lite-live-api',livekitConfigured:livekitReady,databaseConfigured:Boolean(pool)}));
+// Liveness only confirms that the Node process can answer HTTP requests.
+app.get('/health', (req,res) => res.json({ok:true,service:'gm-lite-live-api'}));
+
+// Readiness checks the dependencies required for real LIVE actions. It never
+// returns connection strings, credentials, provider error details or user data.
+app.get('/health/ready', async (req,res) => {
+  const checks = {
+    database: false,
+    workos: Boolean(process.env.WORKOS_CLIENT_ID),
+    livekit: livekitReady
+  };
+  if (pool) {
+    try {
+      await pool.query('SELECT 1');
+      checks.database = true;
+    } catch (error) {
+      console.error('G.M LITE readiness database check failed:', error.message);
+    }
+  }
+  const ready = checks.database && checks.workos && checks.livekit;
+  return res.status(ready ? 200 : 503).json({
+    ready,
+    service:'gm-lite-live-api',
+    checks
+  });
+});
 
 app.get('/api/live/rooms', requireLiveKit, async (req,res) => {
   try {
@@ -126,8 +151,6 @@ app.post('/api/live/token', authenticatedUser, requireLiveKit, dbReady, async (r
     if(!roomName) return res.status(400).json({error:'A valid room name is required'});
     if (role === 'host') {
       const title = clean(req.body?.title || displayName+' is live',100) || displayName+' is live';
-      // Claim the room atomically: a concurrent request from another creator
-      // must not pass a prior SELECT and overwrite the active host.
       const claimed = await pool.query(`INSERT INTO live_sessions(room_name,title,host_identity,host_name,status)
         VALUES($1,$2,$3,$4,'live')
         ON CONFLICT(room_name) DO UPDATE SET
