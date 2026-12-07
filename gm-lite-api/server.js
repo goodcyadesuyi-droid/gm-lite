@@ -23,7 +23,7 @@ async function authenticatedUser(req, res, next) {
   try {
     const clientId = process.env.WORKOS_CLIENT_ID;
     if (!clientId) return res.status(503).json({ error: 'Authentication is not configured. Set WORKOS_CLIENT_ID before enabling account actions.' });
-    const match = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i);
+    const match = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ error: 'Sign in to G.M LITE to continue.' });
     if (!workosDiscovery) {
       workosDiscovery = fetch(`https://api.workos.com/user_management/${encodeURIComponent(clientId)}/.well-known/openid-configuration`)
@@ -95,7 +95,7 @@ app.use('/api/', rateLimit({ windowMs:60_000, limit:100, standardHeaders:true, l
 
 const requireLiveKit = (req,res,next) => livekitReady ? next() : res.status(503).json({error:'Live streaming is not configured yet. Add LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET to the backend environment.'});
 const dbReady = (req,res,next) => pool ? next() : res.status(503).json({error:'Database is not configured yet. Add DATABASE_URL to the backend environment.'});
-const clean = (v,max=80) => String(v ?? '').replace(/[<>\\u0000-\\u001f]/g,'').trim().slice(0,max);
+const clean = (v,max=80) => String(v ?? '').replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,max);
 const safeRoom = v => clean(v,48).toLowerCase().replace(/[^a-z0-9-]/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
 
 // Liveness only confirms that the Node process can answer HTTP requests.
