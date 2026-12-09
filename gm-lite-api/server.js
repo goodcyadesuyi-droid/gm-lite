@@ -222,5 +222,98 @@ app.get('/api/live/leaderboard', dbReady, async (req,res) => {
   catch(e){res.status(500).json({error:'Could not load leaderboard'});}
 });
 
+
+// ---- Persistent social API v1: profiles, follows and cursor-paginated feeds ----
+const validUsername = value => /^[a-zA-Z0-9_]{3,24}$/.test(String(value || ''));
+
+app.get('/api/social/profiles/:username', dbReady, async (req,res) => {
+  const username = clean(req.params.username,24).toLowerCase();
+  if (!validUsername(username)) return res.status(400).json({error:'Invalid username'});
+  try {
+    const q = await pool.query(`SELECT p.username,p.display_name,p.bio,p.avatar_url,p.is_private,p.created_at,
+      (SELECT COUNT(*)::int FROM gm_follows f WHERE f.followed_id=p.user_id) AS followers,
+      (SELECT COUNT(*)::int FROM gm_follows f WHERE f.follower_id=p.user_id) AS following,
+      (SELECT COUNT(*)::int FROM gm_videos v WHERE v.creator_id=p.user_id AND v.status='published') AS videos
+      FROM gm_profiles p WHERE lower(p.username)=lower($1)`,[username]);
+    if (!q.rowCount) return res.status(404).json({error:'Profile not found'});
+    res.json({profile:q.rows[0]});
+  } catch(e) { console.error('profile lookup',e); res.status(500).json({error:'Could not load profile'}); }
+});
+
+app.put('/api/social/me/profile', authenticatedUser, dbReady, async (req,res) => {
+  const username = clean(req.body?.username,24).toLowerCase();
+  const displayName = clean(req.body?.displayName,48);
+  const bio = clean(req.body?.bio,160);
+  if (!validUsername(username)) return res.status(400).json({error:'Username must be 3–24 letters, numbers or underscores.'});
+  try {
+    const q = await pool.query(`INSERT INTO gm_profiles(user_id,username,display_name,bio)
+      VALUES($1,$2,$3,$4)
+      ON CONFLICT(user_id) DO UPDATE SET username=EXCLUDED.username,display_name=EXCLUDED.display_name,bio=EXCLUDED.bio,updated_at=NOW()
+      RETURNING user_id,username,display_name,bio,is_private,created_at,updated_at`,
+      [req.member.id,username,displayName,bio]);
+    res.json({profile:q.rows[0]});
+  } catch(e) {
+    if (e.code === '23505') return res.status(409).json({error:'That username is already taken.'});
+    console.error('profile update',e); res.status(500).json({error:'Could not save profile'});
+  }
+});
+
+app.post('/api/social/follows/:userId', authenticatedUser, dbReady, async (req,res) => {
+  const target = clean(req.params.userId,200);
+  if (!target || target === req.member.id) return res.status(400).json({error:'You cannot follow this account.'});
+  try {
+    const exists = await pool.query('SELECT user_id,is_private FROM gm_profiles WHERE user_id=$1',[target]);
+    if (!exists.rowCount) return res.status(404).json({error:'Account not found'});
+    if (exists.rows[0].is_private) return res.status(403).json({error:'This account is private; follow requests are not enabled yet.'});
+    const result = await pool.query('INSERT INTO gm_follows(follower_id,followed_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING follower_id',
+      [req.member.id,target]);
+    if (result.rowCount) await pool.query(
+      "INSERT INTO gm_notifications(recipient_id,actor_id,kind,entity_type,entity_id) VALUES($1,$2,'follow','profile',$2)",
+      [target,req.member.id]);
+    res.status(result.rowCount ? 201 : 200).json({following:true,created:Boolean(result.rowCount)});
+  } catch(e) { console.error('follow',e); res.status(500).json({error:'Could not follow account'}); }
+});
+
+app.delete('/api/social/follows/:userId', authenticatedUser, dbReady, async (req,res) => {
+  const target = clean(req.params.userId,200);
+  if (!target) return res.status(400).json({error:'Account ID required'});
+  try {
+    await pool.query('DELETE FROM gm_follows WHERE follower_id=$1 AND followed_id=$2',[req.member.id,target]);
+    res.json({following:false});
+  } catch(e) { console.error('unfollow',e); res.status(500).json({error:'Could not unfollow account'}); }
+});
+
+app.get('/api/social/feed', dbReady, async (req,res) => {
+  const limit = Math.min(30,Math.max(1,Number.parseInt(req.query.limit,10)||12));
+  const mode = req.query.mode === 'following' ? 'following' : 'for-you';
+  const cursorTime = req.query.before;
+  const cursorId = req.query.beforeId;
+  if ((cursorTime && Number.isNaN(Date.parse(cursorTime))) || (cursorId && !/^[0-9a-f-]{36}$/i.test(cursorId)))
+    return res.status(400).json({error:'Invalid feed cursor'});
+  try {
+    let viewerId = null;
+    if (req.headers.authorization) {
+      // Optional identity: invalid or expired tokens do not silently become another user.
+      const verify = await new Promise(resolve => authenticatedUser(req,{status(code){this.code=code;return this;},json(){resolve(null);}},()=>resolve(req.member)));
+      viewerId = verify?.id || null;
+    }
+    if (mode === 'following' && !viewerId) return res.status(401).json({error:'Sign in to view your Following feed.'});
+    const values = [limit + 1];
+    let where = "v.status='published' AND v.visibility='public'";
+    if (mode === 'following') { values.push(viewerId); where += ' AND EXISTS (SELECT 1 FROM gm_follows f WHERE f.follower_id=$2 AND f.followed_id=v.creator_id)'; }
+    if (cursorTime && cursorId) { values.push(cursorTime,cursorId); where += ` AND (v.published_at,v.id) < (${values.length-1}::timestamptz,${values.length}::uuid)`; }
+    const q = await pool.query(`SELECT v.id,v.creator_id,v.caption,v.playback_url,v.thumbnail_key,v.duration_ms,v.view_count,v.published_at,
+      p.username,p.display_name,p.avatar_url,
+      (SELECT COUNT(*)::int FROM gm_video_likes l WHERE l.video_id=v.id) AS likes,
+      (SELECT COUNT(*)::int FROM gm_comments c WHERE c.video_id=v.id AND c.status='visible') AS comments
+      FROM gm_videos v LEFT JOIN gm_profiles p ON p.user_id=v.creator_id
+      WHERE ${where} ORDER BY v.published_at DESC NULLS LAST,v.id DESC LIMIT $1`,values);
+    const hasMore = q.rows.length > limit;
+    const videos = q.rows.slice(0,limit);
+    const last = videos[videos.length-1];
+    res.json({videos,nextCursor:hasMore && last ? {before:last.published_at,beforeId:last.id} : null});
+  } catch(e) { console.error('social feed',e); res.status(500).json({error:'Could not load feed'}); }
+});
+
 app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:'Unexpected server error'});});
 app.listen(PORT,'0.0.0.0',()=>console.log('G.M LITE LIVE API listening on',PORT));
