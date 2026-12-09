@@ -299,7 +299,7 @@ app.get('/api/social/feed', dbReady, async (req,res) => {
     }
     if (mode === 'following' && !viewerId) return res.status(401).json({error:'Sign in to view your Following feed.'});
     const values = [limit + 1];
-    let where = "v.status='published' AND v.visibility='public'";
+    let where = "v.status='published' AND v.visibility='public' AND v.published_at IS NOT NULL";
     if (mode === 'following') { values.push(viewerId); where += ' AND EXISTS (SELECT 1 FROM gm_follows f WHERE f.follower_id=$2 AND f.followed_id=v.creator_id)'; }
     if (cursorTime && cursorId) { values.push(cursorTime,cursorId); where += ` AND (v.published_at,v.id) < (${values.length-1}::timestamptz,${values.length}::uuid)`; }
     const q = await pool.query(`SELECT v.id,v.creator_id,v.caption,v.playback_url,v.thumbnail_key,v.duration_ms,v.view_count,v.published_at,
