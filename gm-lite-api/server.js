@@ -315,5 +315,138 @@ app.get('/api/social/feed', dbReady, async (req,res) => {
   } catch(e) { console.error('social feed',e); res.status(500).json({error:'Could not load feed'}); }
 });
 
+
+
+// ---- Persistent social API v2: likes, comments, saves and notification inbox ----
+const validId = value => /^[0-9a-f-]{36}$/i.test(String(value || ''));
+
+async function publishedVideo(videoId) {
+  if (!validId(videoId)) return null;
+  const q = await pool.query("SELECT id,creator_id FROM gm_videos WHERE id=$1 AND status='published' AND visibility='public'",[videoId]);
+  return q.rows[0] || null;
+}
+
+app.post('/api/social/videos/:videoId/like', authenticatedUser, dbReady, async (req,res) => {
+  const video = await publishedVideo(req.params.videoId);
+  if (!video) return res.status(404).json({error:'Video not found'});
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const inserted = await client.query(
+      'INSERT INTO gm_video_likes(user_id,video_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING video_id',
+      [req.member.id,video.id]);
+    if (inserted.rowCount && video.creator_id !== req.member.id) {
+      await client.query(
+        "INSERT INTO gm_notifications(recipient_id,actor_id,kind,entity_type,entity_id) VALUES($1,$2,'like','video',$3)",
+        [video.creator_id,req.member.id,video.id]);
+    }
+    const count = await client.query('SELECT COUNT(*)::int AS count FROM gm_video_likes WHERE video_id=$1',[video.id]);
+    await client.query('COMMIT');
+    res.status(inserted.rowCount ? 201 : 200).json({liked:true,created:Boolean(inserted.rowCount),likes:count.rows[0].count});
+  } catch(e) {
+    await client.query('ROLLBACK');
+    console.error('like video',e); res.status(500).json({error:'Could not like video'});
+  } finally { client.release(); }
+});
+
+app.delete('/api/social/videos/:videoId/like', authenticatedUser, dbReady, async (req,res) => {
+  if (!validId(req.params.videoId)) return res.status(400).json({error:'Invalid video ID'});
+  try {
+    const result = await pool.query('DELETE FROM gm_video_likes WHERE user_id=$1 AND video_id=$2 RETURNING video_id',[req.member.id,req.params.videoId]);
+    const count = await pool.query('SELECT COUNT(*)::int AS count FROM gm_video_likes WHERE video_id=$1',[req.params.videoId]);
+    res.json({liked:false,deleted:Boolean(result.rowCount),likes:count.rows[0]?.count || 0});
+  } catch(e) { console.error('unlike video',e); res.status(500).json({error:'Could not unlike video'}); }
+});
+
+app.get('/api/social/videos/:videoId/comments', dbReady, async (req,res) => {
+  if (!validId(req.params.videoId)) return res.status(400).json({error:'Invalid video ID'});
+  const limit = Math.min(50,Math.max(1,Number.parseInt(req.query.limit,10)||20));
+  try {
+    const video = await publishedVideo(req.params.videoId);
+    if (!video) return res.status(404).json({error:'Video not found'});
+    const q = await pool.query(
+      `SELECT id,author_id,parent_id,body,created_at
+       FROM gm_comments WHERE video_id=$1 AND status='visible'
+       ORDER BY created_at DESC,id DESC LIMIT $2`,[video.id,limit]);
+    res.json({comments:q.rows});
+  } catch(e) { console.error('list comments',e); res.status(500).json({error:'Could not load comments'}); }
+});
+
+app.post('/api/social/videos/:videoId/comments', authenticatedUser, dbReady, async (req,res) => {
+  const body = clean(req.body?.body,2000);
+  const parentId = req.body?.parentId ? String(req.body.parentId) : null;
+  if (!validId(req.params.videoId)) return res.status(400).json({error:'Invalid video ID'});
+  if (!body) return res.status(400).json({error:'Comment cannot be empty'});
+  if (parentId && !validId(parentId)) return res.status(400).json({error:'Invalid reply target'});
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const v = await client.query("SELECT id,creator_id FROM gm_videos WHERE id=$1 AND status='published' AND visibility='public' FOR SHARE",[req.params.videoId]);
+    if (!v.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({error:'Video not found'}); }
+    if (parentId) {
+      const parent = await client.query("SELECT id FROM gm_comments WHERE id=$1 AND video_id=$2 AND status='visible'",[parentId,req.params.videoId]);
+      if (!parent.rowCount) { await client.query('ROLLBACK'); return res.status(400).json({error:'Reply target does not belong to this video'}); }
+    }
+    const inserted = await client.query(
+      'INSERT INTO gm_comments(video_id,author_id,parent_id,body) VALUES($1,$2,$3,$4) RETURNING id,video_id,author_id,parent_id,body,created_at',
+      [req.params.videoId,req.member.id,parentId,body]);
+    const recipient = parentId
+      ? (await client.query('SELECT author_id FROM gm_comments WHERE id=$1',[parentId])).rows[0]?.author_id
+      : v.rows[0].creator_id;
+    if (recipient && recipient !== req.member.id) {
+      await client.query(
+        "INSERT INTO gm_notifications(recipient_id,actor_id,kind,entity_type,entity_id,payload) VALUES($1,$2,'comment','video',$3,$4::jsonb)",
+        [recipient,req.member.id,req.params.videoId,JSON.stringify({commentId:inserted.rows[0].id,parentId})]);
+    }
+    await client.query('COMMIT');
+    res.status(201).json({comment:inserted.rows[0]});
+  } catch(e) {
+    await client.query('ROLLBACK');
+    console.error('create comment',e); res.status(500).json({error:'Could not save comment'});
+  } finally { client.release(); }
+});
+
+app.post('/api/social/videos/:videoId/save', authenticatedUser, dbReady, async (req,res) => {
+  const video = await publishedVideo(req.params.videoId);
+  if (!video) return res.status(404).json({error:'Video not found'});
+  try {
+    const q = await pool.query('INSERT INTO gm_video_saves(user_id,video_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING video_id',[req.member.id,video.id]);
+    res.status(q.rowCount ? 201 : 200).json({saved:true,created:Boolean(q.rowCount)});
+  } catch(e) { console.error('save video',e); res.status(500).json({error:'Could not save video'}); }
+});
+
+app.delete('/api/social/videos/:videoId/save', authenticatedUser, dbReady, async (req,res) => {
+  if (!validId(req.params.videoId)) return res.status(400).json({error:'Invalid video ID'});
+  try {
+    const q = await pool.query('DELETE FROM gm_video_saves WHERE user_id=$1 AND video_id=$2 RETURNING video_id',[req.member.id,req.params.videoId]);
+    res.json({saved:false,deleted:Boolean(q.rowCount)});
+  } catch(e) { console.error('unsave video',e); res.status(500).json({error:'Could not remove saved video'}); }
+});
+
+app.get('/api/social/me/notifications', authenticatedUser, dbReady, async (req,res) => {
+  const limit = Math.min(50,Math.max(1,Number.parseInt(req.query.limit,10)||25));
+  try {
+    const q = await pool.query(
+      `SELECT n.id,n.kind,n.entity_type,n.entity_id,n.payload,n.read_at,n.created_at,
+        p.username AS actor_username,p.display_name AS actor_display_name,p.avatar_url AS actor_avatar
+       FROM gm_notifications n LEFT JOIN gm_profiles p ON p.user_id=n.actor_id
+       WHERE n.recipient_id=$1 ORDER BY n.created_at DESC,n.id DESC LIMIT $2`,
+      [req.member.id,limit]);
+    const unread = await pool.query('SELECT COUNT(*)::int AS count FROM gm_notifications WHERE recipient_id=$1 AND read_at IS NULL',[req.member.id]);
+    res.json({notifications:q.rows,unread:unread.rows[0].count});
+  } catch(e) { console.error('notifications',e); res.status(500).json({error:'Could not load notifications'}); }
+});
+
+app.patch('/api/social/me/notifications/:notificationId/read', authenticatedUser, dbReady, async (req,res) => {
+  if (!validId(req.params.notificationId)) return res.status(400).json({error:'Invalid notification ID'});
+  try {
+    const q = await pool.query(
+      'UPDATE gm_notifications SET read_at=COALESCE(read_at,NOW()) WHERE id=$1 AND recipient_id=$2 RETURNING id,read_at',
+      [req.params.notificationId,req.member.id]);
+    if (!q.rowCount) return res.status(404).json({error:'Notification not found'});
+    res.json({notification:q.rows[0]});
+  } catch(e) { console.error('mark notification read',e); res.status(500).json({error:'Could not update notification'}); }
+});
+
 app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:'Unexpected server error'});});
 app.listen(PORT,'0.0.0.0',()=>console.log('G.M LITE LIVE API listening on',PORT));
