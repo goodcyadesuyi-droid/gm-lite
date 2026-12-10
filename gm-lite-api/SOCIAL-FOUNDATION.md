@@ -29,3 +29,36 @@ This migration does not create public API routes, upload credentials, object sto
 ## Rollback
 
 Do not blindly drop these tables in production: they may contain user data. Use a reviewed, backup-backed rollback plan. The migration is additive and does not modify the existing LIVE schema.
+
+
+## Social API v2: video interactions and notifications
+
+All routes below use the verified AuthKit bearer token for member-specific actions. The server derives the acting user from the token; clients must not submit an owner ID.
+
+| Method | Route | Behavior |
+|---|---|---|
+| POST | `/api/social/videos/:videoId/like` | Idempotently like a published public video |
+| DELETE | `/api/social/videos/:videoId/like` | Remove the current member's like |
+| GET | `/api/social/videos/:videoId/comments?limit=20` | List visible comments |
+| POST | `/api/social/videos/:videoId/comments` | Create a comment or reply using `body` and optional `parentId` |
+| POST | `/api/social/videos/:videoId/save` | Save a published public video |
+| DELETE | `/api/social/videos/:videoId/save` | Remove a saved video |
+| GET | `/api/social/me/notifications?limit=25` | Retrieve the authenticated member's inbox and unread count |
+| PATCH | `/api/social/me/notifications/:notificationId/read` | Mark only the authenticated member's notification as read |
+
+Like creation and its notification are committed in one database transaction. Comment creation, reply-target validation and notification creation are also transactional. A reply target must belong to the same video. Saves and likes are idempotent through the database primary keys.
+
+These endpoints only expose published public videos at this stage. Follow requests for private accounts, follower-only visibility, comment moderation workflows, push/email delivery, and notification pagination cursors are not implemented yet.
+
+## Verification required before production
+
+The repository CI syntax check does not prove database behavior. Before production, run these against a disposable PostgreSQL database after applying the migration:
+
+1. Two identical like requests create one like and one notification.
+2. Unliking removes only the caller's like.
+3. A reply referencing a comment on another video is rejected.
+4. A user cannot mark another user's notification as read.
+5. Duplicate saves remain a single row.
+6. Missing, malformed and expired AuthKit tokens are rejected for all member routes.
+
+Do not use production user data for destructive integration tests.
