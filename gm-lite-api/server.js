@@ -448,5 +448,30 @@ app.patch('/api/social/me/notifications/:notificationId/read', authenticatedUser
   } catch(e) { console.error('mark notification read',e); res.status(500).json({error:'Could not update notification'}); }
 });
 
+
+// ---- Persistent social API v3: authenticated recommendation event ingestion ----
+const allowedVideoEvents = new Set(['impression','play','complete','rewatch','share','skip','not_interested']);
+
+app.post('/api/social/videos/:videoId/events', authenticatedUser, dbReady, async (req,res) => {
+  const videoId = req.params.videoId;
+  const eventType = clean(req.body?.eventType,24);
+  const watchMs = req.body?.watchMs === undefined ? 0 : req.body.watchMs;
+  if (!validId(videoId)) return res.status(400).json({error:'Invalid video ID'});
+  if (!allowedVideoEvents.has(eventType)) return res.status(400).json({error:'Unsupported video event'});
+  if (!Number.isSafeInteger(watchMs) || watchMs < 0 || watchMs > 900000)
+    return res.status(400).json({error:'watchMs must be an integer between 0 and 900000'});
+  try {
+    const video = await publishedVideo(videoId);
+    if (!video) return res.status(404).json({error:'Video not found'});
+    const result = await pool.query(
+      'INSERT INTO gm_video_events(video_id,user_id,event_type,watch_ms) VALUES($1,$2,$3,$4) RETURNING id,video_id,event_type,watch_ms,created_at',
+      [video.id,req.member.id,eventType,watchMs]);
+    res.status(201).json({event:result.rows[0]});
+  } catch(e) {
+    console.error('record video event',e);
+    res.status(500).json({error:'Could not record video event'});
+  }
+});
+
 app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:'Unexpected server error'});});
 app.listen(PORT,'0.0.0.0',()=>console.log('G.M LITE LIVE API listening on',PORT));
