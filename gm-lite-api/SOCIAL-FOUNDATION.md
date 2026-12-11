@@ -62,3 +62,13 @@ The repository CI syntax check does not prove database behavior. Before producti
 6. Missing, malformed and expired AuthKit tokens are rejected for all member routes.
 
 Do not use production user data for destructive integration tests.
+
+
+## Social API v3: recommendation event ingestion
+
+| Method | Route | Behavior |
+|---|---|---|
+| POST | `/api/social/videos/:videoId/events` | Record an authenticated impression, play, completion, rewatch, share, skip or not-interested signal |
+
+The route derives the member ID from the verified AuthKit token, accepts only published public videos, validates the event type against the database constraint, and bounds `watchMs` to an integer from 0 to 900000. It writes to `gm_video_events`; it does not claim to rank or personalize the feed yet. Clients should send one impression per actual feed exposure and avoid generating events on every render.
+
