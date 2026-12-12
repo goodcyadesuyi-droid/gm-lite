@@ -72,3 +72,26 @@ Do not use production user data for destructive integration tests.
 
 The route derives the member ID from the verified AuthKit token, accepts only published public videos, validates the event type against the database constraint, and bounds `watchMs` to an integer from 0 to 900000. It writes to `gm_video_events`; it does not claim to rank or personalize the feed yet. Clients should send one impression per actual feed exposure and avoid generating events on every render.
 
+## Social API v4: personalized recommendation feed
+
+| Method | Route | Behavior |
+|---|---|---|
+| GET | `/api/social/recommendations?limit=12` | Return a ranked feed for the authenticated member |
+
+The baseline ranker uses PostgreSQL event data and creator-follow relationships. It combines freshness, the member's observed watch duration and completion, rewatches, shares and skips, creator affinity, and recent aggregate completion/share/exposure signals. A video marked `not_interested` by the member in the preceding 30 days is suppressed. The endpoint returns a ranking version and a reason code for each item.
+
+This is an explainable baseline ranking algorithm, not a trained machine-learning model. It does not yet use declared interest/topic profiles, language preferences, collaborative filtering, diversity constraints, creator fairness constraints, or moderation risk scores. It is intentionally separate from the chronological `/api/social/feed` endpoint. The route requires a valid AuthKit bearer token and returns only published public videos from the preceding 90 days, excluding the member's own uploads.
+
+### Recommendation validation before production
+
+Use a disposable PostgreSQL database with representative synthetic accounts and videos. Verify that:
+1. Missing/invalid AuthKit tokens are rejected.
+2. The endpoint returns no private, processing, rejected, deleted, or own videos.
+3. A recent `not_interested` event suppresses only that member's candidate.
+4. Followed creators receive the documented affinity contribution.
+5. Completion/watch and skip signals change scores in the expected direction.
+6. Freshness decays as publication age increases.
+7. The limit is clamped to 1–30 and response ordering is stable for equal scores.
+8. Query latency and query plans are measured with production-like event volume; add/adjust indexes only from measured plans.
+
+The endpoint has been committed as code, but database behavior and ranking quality must be tested against a configured PostgreSQL instance before production use.
