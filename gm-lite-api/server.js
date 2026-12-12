@@ -473,5 +473,98 @@ app.post('/api/social/videos/:videoId/events', authenticatedUser, dbReady, async
   }
 });
 
+
+// ---- Persistent social API v4: personalized recommendation feed ----
+// Ranking is deterministic and explainable: recent viewer behavior, creator
+// affinity, aggregate engagement and freshness. Negative feedback suppresses
+// a video for this viewer for 30 days. This is a baseline ranker, not an AI claim.
+app.get('/api/social/recommendations', authenticatedUser, dbReady, async (req,res) => {
+  const limit = Math.min(30, Math.max(1, Number.parseInt(req.query.limit,10) || 12));
+  try {
+    const q = await pool.query(`
+      WITH candidates AS (
+        SELECT v.id,v.creator_id,v.caption,v.playback_url,v.thumbnail_key,
+          v.duration_ms,v.view_count,v.published_at,
+          p.username,p.display_name,p.avatar_url
+        FROM gm_videos v
+        LEFT JOIN gm_profiles p ON p.user_id=v.creator_id
+        WHERE v.status='published' AND v.visibility='public'
+          AND v.published_at IS NOT NULL
+          AND v.creator_id <> $1
+          AND v.published_at > NOW() - INTERVAL '90 days'
+          AND NOT EXISTS (
+            SELECT 1 FROM gm_video_events n
+            WHERE n.video_id=v.id AND n.user_id=$1
+              AND n.event_type='not_interested'
+              AND n.created_at > NOW() - INTERVAL '30 days'
+          )
+        ORDER BY v.published_at DESC
+        LIMIT 600
+      ),
+      viewer AS (
+        SELECT e.video_id,
+          COUNT(*) FILTER (WHERE e.event_type IN ('play','complete','rewatch'))::numeric AS plays,
+          COALESCE(SUM(e.watch_ms) FILTER (WHERE e.event_type IN ('play','complete','rewatch')),0)::numeric AS watch_ms,
+          COUNT(*) FILTER (WHERE e.event_type='complete')::numeric AS completions,
+          COUNT(*) FILTER (WHERE e.event_type='rewatch')::numeric AS rewatches,
+          COUNT(*) FILTER (WHERE e.event_type='share')::numeric AS shares,
+          COUNT(*) FILTER (WHERE e.event_type='skip')::numeric AS skips
+        FROM gm_video_events e
+        JOIN candidates c ON c.id=e.video_id
+        WHERE e.user_id=$1 AND e.created_at > NOW() - INTERVAL '30 days'
+        GROUP BY e.video_id
+      ),
+      global_signal AS (
+        SELECT e.video_id,
+          COUNT(*) FILTER (WHERE e.event_type IN ('impression','play'))::numeric AS exposures,
+          COUNT(*) FILTER (WHERE e.event_type='complete')::numeric AS completions,
+          COUNT(*) FILTER (WHERE e.event_type='share')::numeric AS shares
+        FROM gm_video_events e
+        JOIN candidates c ON c.id=e.video_id
+        WHERE e.created_at > NOW() - INTERVAL '7 days'
+        GROUP BY e.video_id
+      ),
+      ranked AS (
+        SELECT c.*,
+          COALESCE(vw.plays,0)::int AS viewer_plays,
+          ROUND((
+            2.0 * EXP(-GREATEST(0,EXTRACT(EPOCH FROM (NOW()-c.published_at))/3600.0)/96.0)
+            + CASE WHEN f.followed_id IS NOT NULL THEN 1.25 ELSE 0 END
+            + 3.0 * LEAST(1.0, COALESCE(vw.watch_ms,0) /
+                NULLIF(COALESCE(vw.plays,0) * GREATEST(COALESCE(c.duration_ms,30000),1),0))
+            + 3.5 * LEAST(1.0, COALESCE(vw.completions,0) / NULLIF(COALESCE(vw.plays,0),0))
+            + 0.8 * LEAST(5.0,COALESCE(vw.rewatches,0))
+            + 1.2 * LEAST(5.0,COALESCE(vw.shares,0))
+            - 1.5 * LEAST(5.0,COALESCE(vw.skips,0))
+            + 0.35 * LN(1 + COALESCE(gs.exposures,0))
+            + 0.75 * LN(1 + COALESCE(gs.completions,0))
+            + 0.5 * LN(1 + COALESCE(gs.shares,0))
+            + 0.2 * LN(1 + c.view_count)
+          )::numeric,5) AS recommendation_score,
+          CASE
+            WHEN f.followed_id IS NOT NULL THEN 'creator_you_follow'
+            WHEN COALESCE(vw.completions,0) > 0 OR COALESCE(vw.watch_ms,0) > 0 THEN 'based_on_your_watching'
+            WHEN COALESCE(gs.completions,0) + COALESCE(gs.shares,0) > 0 THEN 'strong_recent_engagement'
+            ELSE 'recent_video'
+          END AS recommendation_reason
+        FROM candidates c
+        LEFT JOIN viewer vw ON vw.video_id=c.id
+        LEFT JOIN global_signal gs ON gs.video_id=c.id
+        LEFT JOIN gm_follows f ON f.follower_id=$1 AND f.followed_id=c.creator_id
+      )
+      SELECT * FROM ranked
+      ORDER BY recommendation_score DESC,published_at DESC,id DESC
+      LIMIT $2
+    `,[req.member.id,limit]);
+    res.json({
+      videos:q.rows,
+      ranking:{version:'baseline-v1',personalized:true,signals:['watch_duration','completion','rewatches','shares','skips','creator_follows','freshness','recent_global_engagement'],negativeFeedbackSuppressionDays:30}
+    });
+  } catch(e) {
+    console.error('recommendation feed',e);
+    res.status(500).json({error:'Could not build recommendations'});
+  }
+});
+
 app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:'Unexpected server error'});});
 app.listen(PORT,'0.0.0.0',()=>console.log('G.M LITE LIVE API listening on',PORT));
