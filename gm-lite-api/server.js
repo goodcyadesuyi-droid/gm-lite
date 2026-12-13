@@ -524,6 +524,21 @@ app.get('/api/social/recommendations', authenticatedUser, dbReady, async (req,re
         WHERE e.created_at > NOW() - INTERVAL '7 days'
         GROUP BY e.video_id
       ),
+      social_signal AS (
+        SELECT activity.video_id,
+          COUNT(*) FILTER (WHERE activity.kind='like')::numeric AS likes,
+          COUNT(*) FILTER (WHERE activity.kind='comment')::numeric AS comments
+        FROM (
+          SELECT l.video_id,'like'::text AS kind,l.created_at
+          FROM gm_video_likes l JOIN candidates c ON c.id=l.video_id
+          WHERE l.created_at > NOW() - INTERVAL '7 days'
+          UNION ALL
+          SELECT cm.video_id,'comment'::text AS kind,cm.created_at
+          FROM gm_comments cm JOIN candidates c ON c.id=cm.video_id
+          WHERE cm.status='visible' AND cm.created_at > NOW() - INTERVAL '7 days'
+        ) activity
+        GROUP BY activity.video_id
+      ),
       ranked AS (
         SELECT c.*,
           COALESCE(vw.plays,0)::int AS viewer_plays,
@@ -539,6 +554,8 @@ app.get('/api/social/recommendations', authenticatedUser, dbReady, async (req,re
             + 0.35 * LN(1 + COALESCE(gs.exposures,0))
             + 0.75 * LN(1 + COALESCE(gs.completions,0))
             + 0.5 * LN(1 + COALESCE(gs.shares,0))
+            + 0.65 * LN(1 + COALESCE(ss.likes,0))
+            + 0.5 * LN(1 + COALESCE(ss.comments,0))
             + 0.2 * LN(1 + c.view_count)
           )::numeric,5) AS recommendation_score,
           CASE
@@ -550,6 +567,7 @@ app.get('/api/social/recommendations', authenticatedUser, dbReady, async (req,re
         FROM candidates c
         LEFT JOIN viewer vw ON vw.video_id=c.id
         LEFT JOIN global_signal gs ON gs.video_id=c.id
+        LEFT JOIN social_signal ss ON ss.video_id=c.id
         LEFT JOIN gm_follows f ON f.follower_id=$1 AND f.followed_id=c.creator_id
       )
       SELECT * FROM ranked
@@ -558,7 +576,7 @@ app.get('/api/social/recommendations', authenticatedUser, dbReady, async (req,re
     `,[req.member.id,limit]);
     res.json({
       videos:q.rows,
-      ranking:{version:'baseline-v1',personalized:true,signals:['watch_duration','completion','rewatches','shares','skips','creator_follows','freshness','recent_global_engagement'],negativeFeedbackSuppressionDays:30}
+      ranking:{version:'baseline-v1',personalized:true,signals:['watch_duration','completion','rewatches','shares','skips','creator_follows','freshness','recent_global_engagement','recent_likes','recent_comments'],negativeFeedbackSuppressionDays:30}
     });
   } catch(e) {
     console.error('recommendation feed',e);
