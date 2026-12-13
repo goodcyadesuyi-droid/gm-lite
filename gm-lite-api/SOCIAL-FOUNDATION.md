@@ -95,3 +95,8 @@ Use a disposable PostgreSQL database with representative synthetic accounts and 
 8. Query latency and query plans are measured with production-like event volume; add/adjust indexes only from measured plans.
 
 The endpoint has been committed as code, but database behavior and ranking quality must be tested against a configured PostgreSQL instance before production use.
+
+
+### Recommendation ranking v1.1
+
+The baseline recommendation query also considers public engagement from the last seven days: likes and visible comments. These are aggregate freshness signals, not personalized endorsements, and are combined with viewer watch/completion/rewatch/share/skip history, followed creators, freshness and recent global video events. The score remains a transparent heuristic; it is not a trained model. Candidate selection is capped at the newest 600 eligible public videos, so this first version is not a complete discovery index. Validate ranking quality, query plans and diversity against a disposable PostgreSQL dataset before production.
