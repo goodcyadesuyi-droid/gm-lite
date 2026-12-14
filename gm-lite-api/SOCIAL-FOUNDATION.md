@@ -72,3 +72,28 @@ Do not use production user data for destructive integration tests.
 
 The route derives the member ID from the verified AuthKit token, accepts only published public videos, validates the event type against the database constraint, and bounds `watchMs` to an integer from 0 to 900000. It writes to `gm_video_events`; it does not claim to rank or personalize the feed yet. Clients should send one impression per actual feed exposure and avoid generating events on every render.
 
+
+
+## Social API v4: personalized For You recommendations
+
+| Method | Route | Behavior |
+|---|---|---|
+| GET | `/api/social/recommendations?limit=12&offset=0` | Return an authenticated member's ranked public-video candidates |
+
+This deterministic baseline ranks from first-party PostgreSQL records. It combines recent creator affinity derived from watch events, likes and visible comments; a follow bonus; recent public likes/comments; and a freshness term. Videos marked `not_interested` by the current member in the last 30 days are excluded. The member's own uploads and videos from private profiles are excluded. The response includes `liked_by_me`, `saved_by_me`, a reason code, `rankingVersion`, and offset pagination metadata.
+
+This is not a trained machine-learning model and does not yet implement topic embeddings, exploration/diversity constraints, abuse-quality penalties, Redis caching, or stable cursor pagination. Offset pagination is intended for the current baseline only; ranking can shift as new activity arrives. The endpoint requires a valid AuthKit bearer token and the social v1 migration. It does not expose scores for other users.
+
+## Recommendation verification before production
+
+Run against a disposable PostgreSQL database with synthetic accounts/videos:
+1. Unauthenticated and expired-token requests return 401.
+2. Own uploads and private-profile videos are absent.
+3. A recent not-interested event excludes only that member's video candidate.
+4. Followed creators receive the follow signal.
+5. Completion, rewatch, share, like and visible-comment activity affect creator affinity.
+6. Unpublished, follower-only and deleted videos never appear.
+7. Empty candidate sets return an empty list with `hasMore=false`.
+8. Explain reason codes and pagination remain consistent with returned rows.
+
+Do not treat a successful syntax check as proof of SQL correctness or recommendation quality.
