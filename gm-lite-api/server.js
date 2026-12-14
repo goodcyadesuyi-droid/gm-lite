@@ -473,5 +473,102 @@ app.post('/api/social/videos/:videoId/events', authenticatedUser, dbReady, async
   }
 });
 
+
+// ---- Social API v4: personalized, explainable For You ranking ----
+// This is a deterministic baseline, not a trained ML model. Ranking is computed
+// from first-party PostgreSQL activity and never uses client-supplied user IDs.
+app.get('/api/social/recommendations', authenticatedUser, dbReady, async (req,res) => {
+  const limit = Math.min(30,Math.max(1,Number.parseInt(req.query.limit,10)||12));
+  const offset = Math.min(300,Math.max(0,Number.parseInt(req.query.offset,10)||0));
+  try {
+    const q = await pool.query(`
+      WITH creator_signals AS (
+        SELECT v.creator_id,
+          SUM(CASE e.event_type
+            WHEN 'complete' THEN 4.0 WHEN 'rewatch' THEN 5.0
+            WHEN 'share' THEN 3.0 WHEN 'play' THEN 0.5
+            WHEN 'impression' THEN 0.1 WHEN 'skip' THEN -1.5
+            ELSE 0.0 END) AS signal
+        FROM gm_video_events e
+        JOIN gm_videos v ON v.id=e.video_id
+        WHERE e.user_id=$1 AND e.created_at > NOW()-INTERVAL '30 days'
+        GROUP BY v.creator_id
+        UNION ALL
+        SELECT v.creator_id, COUNT(*)::double precision * 2.5
+        FROM gm_video_likes l JOIN gm_videos v ON v.id=l.video_id
+        WHERE l.user_id=$1 AND l.created_at > NOW()-INTERVAL '30 days'
+        GROUP BY v.creator_id
+        UNION ALL
+        SELECT v.creator_id, COUNT(*)::double precision * 1.5
+        FROM gm_comments c JOIN gm_videos v ON v.id=c.video_id
+        WHERE c.author_id=$1 AND c.created_at > NOW()-INTERVAL '30 days'
+          AND c.status='visible'
+        GROUP BY v.creator_id
+      ),
+      affinity AS (
+        SELECT creator_id,SUM(signal) AS score
+        FROM creator_signals GROUP BY creator_id
+      ),
+      candidates AS (
+        SELECT v.id,v.creator_id,v.caption,v.playback_url,v.thumbnail_key,
+          v.duration_ms,v.view_count,v.published_at,
+          p.username,p.display_name,p.avatar_url,
+          COALESCE(a.score,0) AS affinity_score,
+          EXISTS(SELECT 1 FROM gm_follows f
+            WHERE f.follower_id=$1 AND f.followed_id=v.creator_id) AS followed,
+          EXISTS(SELECT 1 FROM gm_video_likes l
+            WHERE l.user_id=$1 AND l.video_id=v.id) AS liked_by_me,
+          EXISTS(SELECT 1 FROM gm_video_saves s
+            WHERE s.user_id=$1 AND s.video_id=v.id) AS saved_by_me,
+          (SELECT COUNT(*)::int FROM gm_video_likes l
+            WHERE l.video_id=v.id AND l.created_at>NOW()-INTERVAL '7 days') AS recent_likes,
+          (SELECT COUNT(*)::int FROM gm_comments c
+            WHERE c.video_id=v.id AND c.status='visible'
+              AND c.created_at>NOW()-INTERVAL '7 days') AS recent_comments,
+          GREATEST(0,EXTRACT(EPOCH FROM (NOW()-v.published_at))/3600.0) AS age_hours
+        FROM gm_videos v
+        LEFT JOIN gm_profiles p ON p.user_id=v.creator_id
+        LEFT JOIN affinity a ON a.creator_id=v.creator_id
+        WHERE v.status='published' AND v.visibility='public'
+          AND v.published_at IS NOT NULL AND v.creator_id<>$1
+          AND COALESCE(p.is_private,FALSE)=FALSE
+          AND NOT EXISTS (
+            SELECT 1 FROM gm_video_events n
+            WHERE n.user_id=$1 AND n.video_id=v.id
+              AND n.event_type='not_interested'
+              AND n.created_at>NOW()-INTERVAL '30 days'
+          )
+      ),
+      ranked AS (
+        SELECT *,
+          (CASE WHEN followed THEN 3.0 ELSE 0.0 END
+           + affinity_score
+           + LEAST(8.0,recent_likes*0.15+recent_comments*0.4)
+           + 6.0/(1.0+age_hours/24.0))::double precision AS rank_score
+        FROM candidates
+      )
+      SELECT id,creator_id,caption,playback_url,thumbnail_key,duration_ms,
+        view_count,published_at,username,display_name,avatar_url,
+        liked_by_me,saved_by_me,recent_likes,recent_comments,rank_score,
+        CASE
+          WHEN followed THEN 'creator_you_follow'
+          WHEN affinity_score>0 THEN 'based_on_your_activity'
+          WHEN recent_likes+recent_comments>0 THEN 'strong_recent_engagement'
+          ELSE 'recent_video'
+        END AS recommendation_reason
+      FROM ranked
+      ORDER BY rank_score DESC,published_at DESC,id DESC
+      LIMIT $2 OFFSET $3
+    `,[req.member.id,limit+1,offset]);
+    const hasMore=q.rows.length>limit;
+    const videos=q.rows.slice(0,limit);
+    res.json({videos,hasMore,nextOffset:hasMore?offset+videos.length:null,
+      rankingVersion:'baseline-v1',personalized:true});
+  } catch(e) {
+    console.error('personalized recommendations',e);
+    res.status(500).json({error:'Could not load personalized recommendations'});
+  }
+});
+
 app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:'Unexpected server error'});});
 app.listen(PORT,'0.0.0.0',()=>console.log('G.M LITE LIVE API listening on',PORT));
