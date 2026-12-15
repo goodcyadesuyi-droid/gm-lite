@@ -48,7 +48,9 @@ All routes below use the verified AuthKit bearer token for member-specific actio
 
 Like creation and its notification are committed in one database transaction. Comment creation, reply-target validation and notification creation are also transactional. A reply target must belong to the same video. Saves and likes are idempotent through the database primary keys.
 
-These endpoints only expose published public videos at this stage. Follow requests for private accounts, follower-only visibility, comment moderation workflows, push/email delivery, and notification pagination cursors are not implemented yet.
+These endpoints only expose published public videos at this stage.
+
+The public and following feed query also excludes creators whose profile is private. Follow requests for private accounts are not implemented, so this conservative rule prevents their posts from appearing through either feed until an approved-request workflow exists. Follow requests for private accounts, follower-only visibility, comment moderation workflows, push/email delivery, and notification pagination cursors are not implemented yet.
 
 ## Verification required before production
 
