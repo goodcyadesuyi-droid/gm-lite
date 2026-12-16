@@ -322,7 +322,13 @@ const validId = value => /^[0-9a-f-]{36}$/i.test(String(value || ''));
 
 async function publishedVideo(videoId) {
   if (!validId(videoId)) return null;
-  const q = await pool.query("SELECT id,creator_id FROM gm_videos WHERE id=$1 AND status='published' AND visibility='public'",[videoId]);
+  // Until private-account follow approvals exist, private creators' videos
+  // must be unavailable through interaction endpoints as well as public feeds.
+  const q = await pool.query(`SELECT v.id,v.creator_id
+    FROM gm_videos v
+    LEFT JOIN gm_profiles p ON p.user_id=v.creator_id
+    WHERE v.id=$1 AND v.status='published' AND v.visibility='public'
+      AND COALESCE(p.is_private,FALSE)=FALSE`,[videoId]);
   return q.rows[0] || null;
 }
 
