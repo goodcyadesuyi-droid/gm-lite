@@ -72,3 +72,8 @@ Do not use production user data for destructive integration tests.
 
 The route derives the member ID from the verified AuthKit token, accepts only published public videos, validates the event type against the database constraint, and bounds `watchMs` to an integer from 0 to 900000. It writes to `gm_video_events`; it does not claim to rank or personalize the feed yet. Clients should send one impression per actual feed exposure and avoid generating events on every render.
 
+
+
+## Private creator interaction visibility
+
+Until private-account follow requests and approvals are implemented, the shared `publishedVideo` lookup rejects videos owned by profiles marked private. This guard is used by likes, saves, comments retrieval/creation, and recommendation-event ingestion, so a private creator's otherwise-public video cannot be accessed through those interaction routes by guessing its ID. Profiles without a `gm_profiles` row remain treated as public for backward compatibility. Feed filtering is handled separately and should use the same conservative rule.
