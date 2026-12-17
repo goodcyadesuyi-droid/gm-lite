@@ -379,9 +379,11 @@ app.get('/api/social/feed', dbReady, async (req,res) => {
       viewerId = verify?.id || null;
     }
     if (mode === 'following' && !viewerId) return res.status(401).json({error:'Sign in to view your Following feed.'});
-    const values = [limit + 1];
-    let where = "v.status='published' AND v.visibility='public' AND v.published_at IS NOT NULL";
-    if (mode === 'following') { values.push(viewerId); where += ' AND EXISTS (SELECT 1 FROM gm_follows f WHERE f.follower_id=$2 AND f.followed_id=v.creator_id)'; }
+    const values = [limit + 1,viewerId];
+    let where = "v.status='published' AND v.published_at IS NOT NULL";
+    where += " AND (v.visibility='public' OR (v.visibility='followers' AND EXISTS (SELECT 1 FROM gm_follows vf WHERE vf.follower_id=$2 AND vf.followed_id=v.creator_id)))";
+    where += " AND (COALESCE(p.is_private,FALSE)=FALSE OR EXISTS (SELECT 1 FROM gm_follows pf WHERE pf.follower_id=$2 AND pf.followed_id=v.creator_id))";
+    if (mode === 'following') where += ' AND EXISTS (SELECT 1 FROM gm_follows f WHERE f.follower_id=$2 AND f.followed_id=v.creator_id)';
     if (cursorTime && cursorId) { values.push(cursorTime,cursorId); where += ` AND (v.published_at,v.id) < (${values.length-1}::timestamptz,${values.length}::uuid)`; }
     const q = await pool.query(`SELECT v.id,v.creator_id,v.caption,v.playback_url,v.thumbnail_key,v.duration_ms,v.view_count,v.published_at,
       p.username,p.display_name,p.avatar_url,
@@ -401,14 +403,24 @@ app.get('/api/social/feed', dbReady, async (req,res) => {
 // ---- Persistent social API v2: likes, comments, saves and notification inbox ----
 const validId = value => /^[0-9a-f-]{36}$/i.test(String(value || ''));
 
-async function publishedVideo(videoId) {
+async function publishedVideo(videoId, viewerId=null) {
   if (!validId(videoId)) return null;
-  const q = await pool.query("SELECT id,creator_id FROM gm_videos WHERE id=$1 AND status='published' AND visibility='public'",[videoId]);
+  const q = await pool.query(
+    `SELECT v.id,v.creator_id FROM gm_videos v
+     LEFT JOIN gm_profiles p ON p.user_id=v.creator_id
+     WHERE v.id=$1 AND v.status='published'
+       AND (v.visibility='public' OR (v.visibility='followers' AND $2::text IS NOT NULL AND EXISTS (
+         SELECT 1 FROM gm_follows f WHERE f.follower_id=$2 AND f.followed_id=v.creator_id
+       )))
+       AND (COALESCE(p.is_private,FALSE)=FALSE OR ($2::text IS NOT NULL AND EXISTS (
+         SELECT 1 FROM gm_follows f WHERE f.follower_id=$2 AND f.followed_id=v.creator_id
+       )))`,
+    [videoId,viewerId]);
   return q.rows[0] || null;
 }
 
 app.post('/api/social/videos/:videoId/like', authenticatedUser, dbReady, async (req,res) => {
-  const video = await publishedVideo(req.params.videoId);
+  const video = await publishedVideo(req.params.videoId,req.member.id);
   if (!video) return res.status(404).json({error:'Video not found'});
   const client = await pool.connect();
   try {
@@ -443,7 +455,7 @@ app.get('/api/social/videos/:videoId/comments', dbReady, async (req,res) => {
   if (!validId(req.params.videoId)) return res.status(400).json({error:'Invalid video ID'});
   const limit = Math.min(50,Math.max(1,Number.parseInt(req.query.limit,10)||20));
   try {
-    const video = await publishedVideo(req.params.videoId);
+    const video = await publishedVideo(req.params.videoId,req.member.id);
     if (!video) return res.status(404).json({error:'Video not found'});
     const q = await pool.query(
       `SELECT id,author_id,parent_id,body,created_at
@@ -462,7 +474,16 @@ app.post('/api/social/videos/:videoId/comments', authenticatedUser, dbReady, asy
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const v = await client.query("SELECT id,creator_id FROM gm_videos WHERE id=$1 AND status='published' AND visibility='public' FOR SHARE",[req.params.videoId]);
+    const v = await client.query(
+      `SELECT v.id,v.creator_id FROM gm_videos v LEFT JOIN gm_profiles p ON p.user_id=v.creator_id
+       WHERE v.id=$1 AND v.status='published'
+         AND (v.visibility='public' OR (v.visibility='followers' AND EXISTS (
+           SELECT 1 FROM gm_follows f WHERE f.follower_id=$2 AND f.followed_id=v.creator_id
+         )))
+         AND (COALESCE(p.is_private,FALSE)=FALSE OR EXISTS (
+           SELECT 1 FROM gm_follows f WHERE f.follower_id=$2 AND f.followed_id=v.creator_id
+         )) FOR SHARE OF v`,
+      [req.params.videoId,req.member.id]);
     if (!v.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({error:'Video not found'}); }
     if (parentId) {
       const parent = await client.query("SELECT id FROM gm_comments WHERE id=$1 AND video_id=$2 AND status='visible'",[parentId,req.params.videoId]);
@@ -488,7 +509,7 @@ app.post('/api/social/videos/:videoId/comments', authenticatedUser, dbReady, asy
 });
 
 app.post('/api/social/videos/:videoId/save', authenticatedUser, dbReady, async (req,res) => {
-  const video = await publishedVideo(req.params.videoId);
+  const video = await publishedVideo(req.params.videoId,req.member.id);
   if (!video) return res.status(404).json({error:'Video not found'});
   try {
     const q = await pool.query('INSERT INTO gm_video_saves(user_id,video_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING video_id',[req.member.id,video.id]);
@@ -542,7 +563,7 @@ app.post('/api/social/videos/:videoId/events', authenticatedUser, dbReady, async
   if (!Number.isSafeInteger(watchMs) || watchMs < 0 || watchMs > 900000)
     return res.status(400).json({error:'watchMs must be an integer between 0 and 900000'});
   try {
-    const video = await publishedVideo(videoId);
+    const video = await publishedVideo(videoId,req.member.id);
     if (!video) return res.status(404).json({error:'Video not found'});
     const result = await pool.query(
       'INSERT INTO gm_video_events(video_id,user_id,event_type,watch_ms) VALUES($1,$2,$3,$4) RETURNING id,video_id,event_type,watch_ms,created_at',
