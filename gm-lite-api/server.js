@@ -261,17 +261,98 @@ app.put('/api/social/me/profile', authenticatedUser, dbReady, async (req,res) =>
 app.post('/api/social/follows/:userId', authenticatedUser, dbReady, async (req,res) => {
   const target = clean(req.params.userId,200);
   if (!target || target === req.member.id) return res.status(400).json({error:'You cannot follow this account.'});
+  const client = await pool.connect();
   try {
-    const exists = await pool.query('SELECT user_id,is_private FROM gm_profiles WHERE user_id=$1',[target]);
-    if (!exists.rowCount) return res.status(404).json({error:'Account not found'});
-    if (exists.rows[0].is_private) return res.status(403).json({error:'This account is private; follow requests are not enabled yet.'});
-    const result = await pool.query('INSERT INTO gm_follows(follower_id,followed_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING follower_id',
+    await client.query('BEGIN');
+    const exists = await client.query('SELECT user_id,is_private FROM gm_profiles WHERE user_id=$1 FOR SHARE',[target]);
+    if (!exists.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({error:'Account not found'}); }
+    if (exists.rows[0].is_private) {
+      const pending = await client.query(
+        `INSERT INTO gm_follow_requests(requester_id,target_id,status)
+         VALUES($1,$2,'pending')
+         ON CONFLICT(requester_id,target_id) DO UPDATE
+           SET status='pending',updated_at=NOW()
+           WHERE gm_follow_requests.status='rejected'
+         RETURNING id`,
+        [req.member.id,target]);
+      const existing = pending.rowCount ? null : await client.query(
+        'SELECT id,status FROM gm_follow_requests WHERE requester_id=$1 AND target_id=$2',
+        [req.member.id,target]);
+      const request = pending.rows[0] || existing?.rows[0];
+      if (request?.status === 'accepted') {
+        await client.query('COMMIT');
+        return res.json({following:true,requested:false});
+      }
+      if (pending.rowCount) {
+        await client.query(
+          "INSERT INTO gm_notifications(recipient_id,actor_id,kind,entity_type,entity_id,payload) VALUES($1,$2,'follow','follow_request',$3,$4::jsonb)",
+          [target,req.member.id,request.id,JSON.stringify({status:'pending'})]);
+      }
+      await client.query('COMMIT');
+      return res.status(pending.rowCount ? 201 : 200).json({following:false,requested:true,created:Boolean(pending.rowCount)});
+    }
+    const result = await client.query('INSERT INTO gm_follows(follower_id,followed_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING follower_id',
       [req.member.id,target]);
-    if (result.rowCount) await pool.query(
+    if (result.rowCount) await client.query(
       "INSERT INTO gm_notifications(recipient_id,actor_id,kind,entity_type,entity_id) VALUES($1,$2,'follow','profile',$2)",
       [target,req.member.id]);
-    res.status(result.rowCount ? 201 : 200).json({following:true,created:Boolean(result.rowCount)});
-  } catch(e) { console.error('follow',e); res.status(500).json({error:'Could not follow account'}); }
+    await client.query('COMMIT');
+    res.status(result.rowCount ? 201 : 200).json({following:true,created:Boolean(result.rowCount),requested:false});
+  } catch(e) {
+    await client.query('ROLLBACK');
+    console.error('follow',e); res.status(500).json({error:'Could not follow account'});
+  } finally { client.release(); }
+});
+
+const validRequestId = value => /^[0-9a-f-]{36}$/i.test(String(value || ''));
+
+app.get('/api/social/me/follow-requests', authenticatedUser, dbReady, async (req,res) => {
+  const limit = Math.min(50,Math.max(1,Number.parseInt(req.query.limit,10)||25));
+  try {
+    const q = await pool.query(
+      `SELECT r.id,r.requester_id,r.created_at,p.username,p.display_name,p.avatar_url
+       FROM gm_follow_requests r LEFT JOIN gm_profiles p ON p.user_id=r.requester_id
+       WHERE r.target_id=$1 AND r.status='pending'
+       ORDER BY r.created_at DESC,r.id DESC LIMIT $2`,
+      [req.member.id,limit]);
+    res.json({requests:q.rows});
+  } catch(e) { console.error('list follow requests',e); res.status(500).json({error:'Could not load follow requests'}); }
+});
+
+app.post('/api/social/me/follow-requests/:requestId/approve', authenticatedUser, dbReady, async (req,res) => {
+  const requestId=req.params.requestId;
+  if (!validRequestId(requestId)) return res.status(400).json({error:'Invalid follow request ID'});
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const q=await client.query(
+      "SELECT id,requester_id FROM gm_follow_requests WHERE id=$1 AND target_id=$2 AND status='pending' FOR UPDATE",
+      [requestId,req.member.id]);
+    if (!q.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({error:'Pending follow request not found'}); }
+    const requester=q.rows[0].requester_id;
+    await client.query('INSERT INTO gm_follows(follower_id,followed_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[requester,req.member.id]);
+    await client.query("UPDATE gm_follow_requests SET status='accepted',updated_at=NOW() WHERE id=$1",[requestId]);
+    await client.query(
+      "INSERT INTO gm_notifications(recipient_id,actor_id,kind,entity_type,entity_id,payload) VALUES($1,$2,'follow','profile',$3,$4::jsonb)",
+      [requester,req.member.id,req.member.id,JSON.stringify({status:'accepted'})]);
+    await client.query('COMMIT');
+    res.json({approved:true,requestId});
+  } catch(e) {
+    await client.query('ROLLBACK');
+    console.error('approve follow request',e); res.status(500).json({error:'Could not approve follow request'});
+  } finally { client.release(); }
+});
+
+app.delete('/api/social/me/follow-requests/:requestId', authenticatedUser, dbReady, async (req,res) => {
+  const requestId=req.params.requestId;
+  if (!validRequestId(requestId)) return res.status(400).json({error:'Invalid follow request ID'});
+  try {
+    const q=await pool.query(
+      "UPDATE gm_follow_requests SET status='rejected',updated_at=NOW() WHERE id=$1 AND target_id=$2 AND status='pending' RETURNING id",
+      [requestId,req.member.id]);
+    if (!q.rowCount) return res.status(404).json({error:'Pending follow request not found'});
+    res.json({rejected:true,requestId});
+  } catch(e) { console.error('reject follow request',e); res.status(500).json({error:'Could not reject follow request'}); }
 });
 
 app.delete('/api/social/follows/:userId', authenticatedUser, dbReady, async (req,res) => {
