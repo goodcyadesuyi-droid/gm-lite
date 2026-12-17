@@ -444,6 +444,8 @@ app.post('/api/social/videos/:videoId/like', authenticatedUser, dbReady, async (
 
 app.delete('/api/social/videos/:videoId/like', authenticatedUser, dbReady, async (req,res) => {
   if (!validId(req.params.videoId)) return res.status(400).json({error:'Invalid video ID'});
+  const video = await publishedVideo(req.params.videoId,req.member.id);
+  if (!video) return res.status(404).json({error:'Video not found'});
   try {
     const result = await pool.query('DELETE FROM gm_video_likes WHERE user_id=$1 AND video_id=$2 RETURNING video_id',[req.member.id,req.params.videoId]);
     const count = await pool.query('SELECT COUNT(*)::int AS count FROM gm_video_likes WHERE video_id=$1',[req.params.videoId]);
@@ -455,7 +457,7 @@ app.get('/api/social/videos/:videoId/comments', dbReady, async (req,res) => {
   if (!validId(req.params.videoId)) return res.status(400).json({error:'Invalid video ID'});
   const limit = Math.min(50,Math.max(1,Number.parseInt(req.query.limit,10)||20));
   try {
-    const video = await publishedVideo(req.params.videoId,req.member.id);
+    const video = await publishedVideo(req.params.videoId);
     if (!video) return res.status(404).json({error:'Video not found'});
     const q = await pool.query(
       `SELECT id,author_id,parent_id,body,created_at
