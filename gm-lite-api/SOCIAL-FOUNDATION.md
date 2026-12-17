@@ -96,3 +96,8 @@ The request owner is always derived from the verified AuthKit subject. Approval 
 ## Verification required
 
 Run the v1 and v2 migrations on a disposable PostgreSQL database, then verify: request creation for private profiles; direct follow for public profiles; duplicate request idempotency; only the target account can list/approve/reject; approval creates exactly one follow; rejection creates no follow; and invalid/expired AuthKit tokens are rejected. These runtime checks have not been performed by this change.
+
+
+## Vercel deployment configuration note
+
+The Vercel GitHub integration reported a schema validation failure because the nested `gm-lite/vercel.json` explicitly set `framework: "other"`, which is not accepted by the current project schema. The feature branch removes that unsupported override and lets Vercel detect the static HTML/PWA project from its configured root directory. This is a configuration correction only; a successful deployment still requires a fresh Vercel build result.
