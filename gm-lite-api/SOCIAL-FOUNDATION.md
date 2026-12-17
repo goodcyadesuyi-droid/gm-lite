@@ -91,7 +91,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f gm-lite-api/schema-social-v2-private-
 
 The request owner is always derived from the verified AuthKit subject. Approval locks the pending request and inserts the follow relationship in one transaction. Duplicate requests are idempotent; a previously rejected request may be submitted again. Notifications use the existing `follow` kind with `entity_type='follow_request'` and a payload status, avoiding a change to the existing notification-kind constraint.
 
-**Visibility boundary:** approval establishes the follow relationship, but follower-only/private video delivery must still be enforced by every feed, playback, comment and media authorization path before private accounts are production-ready. Until that work is complete, private creator videos should remain unavailable through public surfaces. Do not expose raw object-storage URLs.
+**Visibility boundary:** the feed query, shared published-video lookup, and comment creation now check the approved follower relationship for private profiles and `followers` visibility. Anonymous public comment reads cannot access private/follower-only videos. The media playback URL itself is still not a signed or entitlement-checked delivery layer; before production, object-storage/CDN delivery must enforce the same authorization. Do not expose raw object-storage URLs.
 
 ## Verification required
 
