@@ -72,3 +72,27 @@ Do not use production user data for destructive integration tests.
 
 The route derives the member ID from the verified AuthKit token, accepts only published public videos, validates the event type against the database constraint, and bounds `watchMs` to an integer from 0 to 900000. It writes to `gm_video_events`; it does not claim to rank or personalize the feed yet. Clients should send one impression per actual feed exposure and avoid generating events on every render.
 
+
+
+## Social API v4: private-account follow requests
+
+Apply the additive migration after v1:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f gm-lite-api/schema-social-v2-private-follows.sql
+```
+
+| Method | Route | Behavior |
+|---|---|---|
+| POST | `/api/social/follows/:userId` | Follow a public account or create a pending request for a private account |
+| GET | `/api/social/me/follow-requests?limit=25` | List pending requests addressed to the authenticated account |
+| POST | `/api/social/me/follow-requests/:requestId/approve` | Approve a request and create the follower relationship atomically |
+| DELETE | `/api/social/me/follow-requests/:requestId` | Reject a pending request |
+
+The request owner is always derived from the verified AuthKit subject. Approval locks the pending request and inserts the follow relationship in one transaction. Duplicate requests are idempotent; a previously rejected request may be submitted again. Notifications use the existing `follow` kind with `entity_type='follow_request'` and a payload status, avoiding a change to the existing notification-kind constraint.
+
+**Visibility boundary:** approval establishes the follow relationship, but follower-only/private video delivery must still be enforced by every feed, playback, comment and media authorization path before private accounts are production-ready. Until that work is complete, private creator videos should remain unavailable through public surfaces. Do not expose raw object-storage URLs.
+
+## Verification required
+
+Run the v1 and v2 migrations on a disposable PostgreSQL database, then verify: request creation for private profiles; direct follow for public profiles; duplicate request idempotency; only the target account can list/approve/reject; approval creates exactly one follow; rejection creates no follow; and invalid/expired AuthKit tokens are rejected. These runtime checks have not been performed by this change.
