@@ -358,10 +358,19 @@ app.delete('/api/social/me/follow-requests/:requestId', authenticatedUser, dbRea
 app.delete('/api/social/follows/:userId', authenticatedUser, dbReady, async (req,res) => {
   const target = clean(req.params.userId,200);
   if (!target) return res.status(400).json({error:'Account ID required'});
+  const client=await pool.connect();
   try {
-    await pool.query('DELETE FROM gm_follows WHERE follower_id=$1 AND followed_id=$2',[req.member.id,target]);
+    await client.query('BEGIN');
+    await client.query('DELETE FROM gm_follows WHERE follower_id=$1 AND followed_id=$2',[req.member.id,target]);
+    await client.query(
+      "UPDATE gm_follow_requests SET status='rejected',updated_at=NOW() WHERE requester_id=$1 AND target_id=$2 AND status='accepted'",
+      [req.member.id,target]);
+    await client.query('COMMIT');
     res.json({following:false});
-  } catch(e) { console.error('unfollow',e); res.status(500).json({error:'Could not unfollow account'}); }
+  } catch(e) {
+    await client.query('ROLLBACK');
+    console.error('unfollow',e); res.status(500).json({error:'Could not unfollow account'});
+  } finally { client.release(); }
 });
 
 app.get('/api/social/feed', dbReady, async (req,res) => {
