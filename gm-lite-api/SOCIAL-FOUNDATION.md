@@ -101,3 +101,8 @@ Run the v1 and v2 migrations on a disposable PostgreSQL database, then verify: r
 ## Vercel deployment configuration note
 
 The Vercel GitHub integration reported a schema validation failure because the nested `gm-lite/vercel.json` explicitly set `framework: "other"`, which is not accepted by the current project schema. The feature branch removes that unsupported override and lets Vercel detect the static HTML/PWA project from its configured root directory. This is a configuration correction only; a successful deployment still requires a fresh Vercel build result.
+
+
+### Private-video comment reads (follow-up)
+
+`GET /api/social/videos/:videoId/comments` accepts an optional AuthKit bearer token. When supplied, the token is verified and the viewer identity is passed to the same published-video visibility check used by other social actions. Approved followers can therefore read comments on private-profile and followers-only videos. Anonymous requests remain limited to public videos; an invalid supplied token returns 401 rather than silently falling back to anonymous access. This endpoint still requires the database migration and a configured AuthKit client ID.
