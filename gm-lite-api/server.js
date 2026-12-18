@@ -466,7 +466,15 @@ app.get('/api/social/videos/:videoId/comments', dbReady, async (req,res) => {
   if (!validId(req.params.videoId)) return res.status(400).json({error:'Invalid video ID'});
   const limit = Math.min(50,Math.max(1,Number.parseInt(req.query.limit,10)||20));
   try {
-    const video = await publishedVideo(req.params.videoId);
+    // Optional identity allows approved followers to read comments on private
+    // and followers-only videos. Invalid supplied credentials fail closed.
+    let viewerId = null;
+    if (req.headers.authorization) {
+      const verify = await new Promise(resolve => authenticatedUser(req,{status(){return this;},json(){resolve(null);}},()=>resolve(req.member)));
+      if (!verify?.id) return res.status(401).json({error:'Your sign-in session could not be verified.'});
+      viewerId = verify.id;
+    }
+    const video = await publishedVideo(req.params.videoId,viewerId);
     if (!video) return res.status(404).json({error:'Video not found'});
     const q = await pool.query(
       `SELECT id,author_id,parent_id,body,created_at
