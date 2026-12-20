@@ -49,6 +49,7 @@ async function loadOwnProfile(){
  }
  const displayName=profile.display_name||profile.username;
  if(byId("profileDisplayName"))byId("profileDisplayName").textContent=displayName;
+ if(byId("profileAvatar"))byId("profileAvatar").textContent=(displayName.trim()[0]||"G").toUpperCase();
  if(byId("profileUsername"))byId("profileUsername").textContent="@"+profile.username;
  if(byId("profileEmail"))byId("profileEmail").textContent=currentUser.email||"";
  if(byId("profileBio"))byId("profileBio").textContent="Your personal G.M LITE creator profile.";
