@@ -123,9 +123,9 @@ function renderAuth() {
   if (pendingVerificationEmail) {
     openFullScreen(
       '<div class="fullscreen-head"><h2>Verify your email</h2><button class="fullscreen-close" id="gmClose">×</button></div>' +
-      '<div class="auth-panel"><h3>Check your inbox</h3><p class="muted">We sent a 6-digit G.M LITE verification code to <b>' + escapeText(pendingVerificationEmail) + '</b>. Enter it below to confirm this email address.</p>' +
+      '<div class="auth-panel"><h3>Check your inbox</h3><p class="muted">GOODY INTEL COMPANY sent a 6-digit G.M LITE account verification code to <b>' + escapeText(pendingVerificationEmail) + '</b>. Enter it below to confirm this email address.</p>' +
       '<label for="gmOtp">6-digit verification code</label><input id="gmOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="font-size:26px;letter-spacing:10px;text-align:center">' +
-      '<div id="gmAccountStatus" class="account-state">Use the code from your email.</div><button class="pill green" id="gmVerifyOtp">Verify email</button><button class="pill dark" id="gmResendOtp">Resend code</button><button class="pill dark" id="gmBackAuth">Back to sign in</button></div>'
+      '<div id="gmAccountStatus" class="account-state">Open the email from GOODY INTEL COMPANY and enter the six digits. For security, use the code promptly.</div><button class="pill green" id="gmVerifyOtp">Verify email</button><button class="pill dark" id="gmResendOtp">Resend code</button><button class="pill dark" id="gmBackAuth">Back to sign in</button></div>'
     );
     byId("gmClose").onclick=closeFullScreen;
     byId("gmBackAuth").onclick=()=>{pendingVerificationEmail="";authMode="signin";renderAuth()};
@@ -200,7 +200,7 @@ function renderAuth() {
 window.authModal = () => {
   if (!supabase) {
     openFullScreen('<div class="fullscreen-head"><h2>Connect G.M LITE</h2><button class="fullscreen-close" onclick="closeFull()">×</button></div>' +
-      '<div class="auth-panel"><h3>Supabase setup required</h3><p class="muted">Add SUPABASE_URL and SUPABASE_ANON_KEY to the gm-lite-social Vercel project, and run the supplied supabase/schema.sql migration.</p></div>');
+      '<div class="auth-panel"><h3>Supabase connection unavailable</h3><p class="muted">G.M LITE could not load its secure account configuration. Please reload the hosted app or contact support. Do not enter account details on localhost.</p></div>');
     return;
   }
   renderAuth();
