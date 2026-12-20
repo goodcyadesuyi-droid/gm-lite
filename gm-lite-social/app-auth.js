@@ -27,6 +27,36 @@ function authStatus(message) {
   if (target) target.textContent = message;
 }
 
+
+function profileGate(signedIn){
+ const gate=byId("profileAuthGate"),content=byId("profileContent");
+ if(gate)gate.style.display=signedIn?"none":"grid";
+ if(content)content.style.display=signedIn?"block":"none";
+}
+async function loadOwnProfile(){
+ if(!currentUser||!supabase){profileGate(false);return}
+ profileGate(true);
+ let result=await supabase.from("profiles").select("id,username,display_name,avatar_url").eq("id",currentUser.id).maybeSingle();
+ if(result.error){authStatus("Profile could not load: "+result.error.message);return}
+ let profile=result.data;
+ if(!profile){
+  let username=String(currentUser.user_metadata?.username||"").toLowerCase();
+  if(!/^[a-z0-9_]{3,24}$/.test(username))username="gm_"+currentUser.id.replace(/-/g,"").slice(0,16);
+  const display=String(currentUser.user_metadata?.display_name||username);
+  const created=await supabase.from("profiles").upsert({id:currentUser.id,username,display_name:display},{onConflict:"id"}).select("id,username,display_name,avatar_url").single();
+  if(created.error){authStatus("Your account is signed in, but profile setup needs attention: "+created.error.message);return}
+  profile=created.data;
+ }
+ const displayName=profile.display_name||profile.username;
+ if(byId("profileDisplayName"))byId("profileDisplayName").textContent=displayName;
+ if(byId("profileUsername"))byId("profileUsername").textContent="@"+profile.username;
+ if(byId("profileEmail"))byId("profileEmail").textContent=currentUser.email||"";
+ if(byId("profileBio"))byId("profileBio").textContent="Your personal G.M LITE creator profile.";
+ if(byId("profileAuthGate"))byId("profileAuthGate").style.display="none";
+ if(byId("profileContent"))byId("profileContent").style.display="block";
+}
+window.gmRequireProfile=()=>{if(!currentUser){window.authModal();return false}return true};
+
 function renderAuth() {
   if (currentUser) {
     openFullScreen(
@@ -242,15 +272,21 @@ async function initializeSupabase() {
   try {
     const response = await fetch("/api/config", { cache: "no-store" });
     const config = await response.json();
-    if (!response.ok || !config.url || !config.anonKey) return;
+    if (!response.ok || !config.url || !config.anonKey) {
+      const message=config.message||"Supabase configuration is missing.";
+      const status=byId("gmAccountStatus");if(status)status.textContent=message;
+      profileGate(false);return;
+    }
     supabase = createClient(config.url, config.anonKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
     const session = await supabase.auth.getSession();
     currentUser = session.data.session?.user || null;
-    supabase.auth.onAuthStateChange((_event, nextSession) => {
+    await loadOwnProfile();
+    supabase.auth.onAuthStateChange(async (_event, nextSession) => {
       currentUser = nextSession?.user || null;
-      loadInbox();
+      await loadOwnProfile();
+      await loadInbox();
     });
     await loadInbox();
   } catch (error) {
