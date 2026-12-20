@@ -34,6 +34,8 @@ function profileGate(signedIn){
  if(content)content.style.display=signedIn?"block":"none";
 }
 async function loadOwnProfile(){
+ if(!currentUser){profileGate(false);const grid=byId("videoGrid");if(grid)grid.replaceChildren();return}
+
  if(!currentUser||!supabase){profileGate(false);return}
  profileGate(true);
  let result=await supabase.from("profiles").select("id,username,display_name,avatar_url").eq("id",currentUser.id).maybeSingle();
@@ -55,8 +57,52 @@ async function loadOwnProfile(){
  if(byId("profileBio"))byId("profileBio").textContent="Your personal G.M LITE creator profile.";
  if(byId("profileAuthGate"))byId("profileAuthGate").style.display="none";
  if(byId("profileContent"))byId("profileContent").style.display="block";
+ await loadOwnVideos();
 }
 window.gmRequireProfile=()=>{if(!currentUser){window.authModal();return false}return true};
+
+
+async function loadOwnVideos(){
+ if(!currentUser||!supabase)return;
+ const grid=byId("videoGrid"),stream=byId("feedStream");
+ if(!grid)return;
+ grid.replaceChildren();
+ if(stream)stream.querySelectorAll("[data-user-video]").forEach(el=>el.remove());
+ const result=await supabase.from("video_posts").select("id,storage_path,caption,original_name,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false});
+ if(result.error){authStatus("Your videos could not load: "+result.error.message);return}
+ byId("count").textContent=String(result.data.length);
+ for(const post of result.data){
+  const signed=await supabase.storage.from("gm-lite-videos").createSignedUrl(post.storage_path,3600);
+  if(signed.error)continue;
+  const tile=document.createElement("div");tile.className="tile";
+  const thumb=document.createElement("video");thumb.src=signed.data.signedUrl;thumb.muted=true;thumb.playsInline=true;thumb.preload="metadata";tile.append(thumb);
+  const label=document.createElement("small");label.textContent="▶ "+(post.caption||post.original_name);tile.append(label);
+  grid.append(tile);
+  if(stream){
+   const item=document.createElement("div");item.className="feed";item.dataset.userVideo="true";
+   const video=document.createElement("video");video.src=signed.data.signedUrl;video.playsInline=true;video.loop=true;video.muted=true;
+   const copy=document.createElement("div");copy.className="copy";
+   const title=document.createElement("b");title.textContent=byId("profileUsername")?.textContent||"Your creator profile";
+   const caption=document.createElement("div");caption.textContent=post.caption||post.original_name;copy.append(title,caption);
+   item.append(video,copy);stream.append(item);
+  }
+ }
+ const empty=byId("feedEmpty");if(empty)empty.style.display=result.data.length?"none":"grid";
+}
+window.gmUploadVideos=async(files,caption)=>{
+ if(!currentUser||!supabase){window.authModal();return false}
+ const list=Array.from(files||[]).filter(f=>f.type.startsWith("video/"));
+ if(!list.length)return false;
+ for(const file of list){
+  const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+  const path=currentUser.id+"/"+crypto.randomUUID()+"-"+safe;
+  const uploaded=await supabase.storage.from("gm-lite-videos").upload(path,file,{contentType:file.type,upsert:false});
+  if(uploaded.error){toast("Video upload failed: "+uploaded.error.message);return false}
+  const record=await supabase.from("video_posts").insert({user_id:currentUser.id,storage_path:path,caption:caption||"",original_name:file.name});
+  if(record.error){await supabase.storage.from("gm-lite-videos").remove([path]);toast("Video record failed: "+record.error.message);return false}
+ }
+ await loadOwnVideos();return true;
+};
 
 function renderAuth() {
   if (currentUser) {
