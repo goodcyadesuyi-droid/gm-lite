@@ -5,6 +5,7 @@ let currentUser = null;
 let activePeer = null;
 let activeChannel = null;
 let authMode = "signin";
+let pendingVerificationEmail = "";
 
 const byId = (id) => document.getElementById(id);
 const escapeText = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -119,19 +120,54 @@ function renderAuth() {
     };
     return;
   }
+  if (pendingVerificationEmail) {
+    openFullScreen(
+      '<div class="fullscreen-head"><h2>Verify your email</h2><button class="fullscreen-close" id="gmClose">×</button></div>' +
+      '<div class="auth-panel"><h3>Check your inbox</h3><p class="muted">We sent a 6-digit G.M LITE verification code to <b>' + escapeText(pendingVerificationEmail) + '</b>. Enter it below to confirm this email address.</p>' +
+      '<label for="gmOtp">6-digit verification code</label><input id="gmOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="font-size:26px;letter-spacing:10px;text-align:center">' +
+      '<div id="gmAccountStatus" class="account-state">Use the code from your email.</div><button class="pill green" id="gmVerifyOtp">Verify email</button><button class="pill dark" id="gmResendOtp">Resend code</button><button class="pill dark" id="gmBackAuth">Back to sign in</button></div>'
+    );
+    byId("gmClose").onclick=closeFullScreen;
+    byId("gmBackAuth").onclick=()=>{pendingVerificationEmail="";authMode="signin";renderAuth()};
+    byId("gmVerifyOtp").onclick=async()=>{
+      const token=byId("gmOtp").value.trim();
+      if(!/^\\d{6}$/.test(token))return authStatus("Enter all 6 digits from your email.");
+      authStatus("Verifying your email…");
+      const result=await supabase.auth.verifyOtp({email:pendingVerificationEmail,token,type:"signup"});
+      if(result.error)return authStatus(result.error.message);
+      pendingVerificationEmail="";
+      closeFullScreen();
+      await loadOwnProfile();
+      toast("Email verified. Welcome to G.M LITE!");
+    };
+    byId("gmResendOtp").onclick=async()=>{
+      authStatus("Sending a new code…");
+      const result=await supabase.auth.resend({type:"signup",email:pendingVerificationEmail});
+      authStatus(result.error?result.error.message:"A new verification email has been requested. Check your inbox.");
+    };
+    return;
+  }
   openFullScreen(
     '<div class="fullscreen-head"><h2>G.M LITE</h2><button class="fullscreen-close" id="gmClose">×</button></div>' +
     '<div class="auth-panel"><h3>' + (authMode === "signin" ? "Welcome back" : "Create your account") +
-    '</h3><p class="muted">Secure account access powered by Supabase.</p><div id="gmAccountStatus" class="account-state">Not signed in</div>' +
+    '</h3><p class="muted">Sign in to your real G.M LITE account. Your profile stays linked to this account.</p><div id="gmAccountStatus" class="account-state">Secure account access</div>' +
     (authMode === "signup" ? '<input id="gmUsername" autocomplete="username" placeholder="Username (3–24 letters, numbers or _)">' : '') +
     '<input id="gmEmail" type="email" autocomplete="email" placeholder="Email address">' +
     '<input id="gmPassword" type="password" autocomplete="' + (authMode === "signin" ? "current-password" : "new-password") + '" placeholder="Password (at least 8 characters)">' +
     '<button class="pill green" id="gmSubmitAuth">' + (authMode === "signin" ? "Sign in" : "Create account") + '</button>' +
+    '<div class="auth-divider">OR CONTINUE WITH</div><button class="pill dark" id="gmGoogle">Continue with Google</button><button class="pill dark" id="gmApple">Continue with Apple</button>' +
     '<button class="pill dark" id="gmSwitchAuth">' + (authMode === "signin" ? "Create a new account" : "I already have an account") + '</button>' +
     (authMode === "signin" ? '<button class="pill dark" id="gmReset">Forgot password?</button>' : '') + '</div>'
   );
   byId("gmClose").onclick = closeFullScreen;
   byId("gmSwitchAuth").onclick = () => { authMode = authMode === "signin" ? "signup" : "signin"; renderAuth(); };
+  for(const [id,provider] of [["gmGoogle","google"],["gmApple","apple"]]){
+    byId(id).onclick=async()=>{
+      authStatus("Connecting to "+(provider==="google"?"Google":"Apple")+"…");
+      const result=await supabase.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+location.pathname}});
+      if(result.error)authStatus(result.error.message);
+    };
+  }
   byId("gmSubmitAuth").onclick = async () => {
     const email = byId("gmEmail").value.trim();
     const password = byId("gmPassword").value;
@@ -141,14 +177,18 @@ function renderAuth() {
       return authStatus("Username must be 3–24 characters: letters, numbers or underscore.");
     }
     authStatus("Connecting securely…");
-    const result = authMode === "signup"
-      ? await supabase.auth.signUp({ email, password, options: { data: { username, display_name: username } } })
-      : await supabase.auth.signInWithPassword({ email, password });
-    if (result.error) return authStatus(result.error.message);
-    if (authMode === "signup" && !result.data.session) {
-      return authStatus("Check your email to confirm your account, then sign in.");
+    if(authMode==="signup"){
+      const result=await supabase.auth.signUp({email,password,options:{data:{username,display_name:username}}});
+      if(result.error)return authStatus(result.error.message);
+      if(result.data.session){closeFullScreen();await loadOwnProfile();return}
+      pendingVerificationEmail=email;
+      renderAuth();
+      return;
     }
+    const result=await supabase.auth.signInWithPassword({email,password});
+    if(result.error)return authStatus(result.error.message);
     closeFullScreen();
+    await loadOwnProfile();
   };
   if (byId("gmReset")) byId("gmReset").onclick = async () => {
     const email = byId("gmEmail").value.trim();
