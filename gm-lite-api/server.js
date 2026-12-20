@@ -233,7 +233,7 @@ app.get('/api/social/profiles/:username', dbReady, async (req,res) => {
     const q = await pool.query(`SELECT p.username,p.display_name,p.bio,p.avatar_url,p.is_private,p.created_at,
       (SELECT COUNT(*)::int FROM gm_follows f WHERE f.followed_id=p.user_id) AS followers,
       (SELECT COUNT(*)::int FROM gm_follows f WHERE f.follower_id=p.user_id) AS following,
-      (SELECT COUNT(*)::int FROM gm_videos v WHERE v.creator_id=p.user_id AND v.status='published') AS videos
+      CASE WHEN p.is_private THEN 0 ELSE (SELECT COUNT(*)::int FROM gm_videos v WHERE v.creator_id=p.user_id AND v.status='published' AND v.visibility='public') END AS videos
       FROM gm_profiles p WHERE lower(p.username)=lower($1)`,[username]);
     if (!q.rowCount) return res.status(404).json({error:'Profile not found'});
     res.json({profile:q.rows[0]});
@@ -299,7 +299,7 @@ app.get('/api/social/feed', dbReady, async (req,res) => {
     }
     if (mode === 'following' && !viewerId) return res.status(401).json({error:'Sign in to view your Following feed.'});
     const values = [limit + 1];
-    let where = "v.status='published' AND v.visibility='public' AND v.published_at IS NOT NULL";
+    let where = "v.status='published' AND v.visibility='public' AND v.published_at IS NOT NULL AND COALESCE(p.is_private,FALSE)=FALSE";
     if (mode === 'following') { values.push(viewerId); where += ' AND EXISTS (SELECT 1 FROM gm_follows f WHERE f.follower_id=$2 AND f.followed_id=v.creator_id)'; }
     if (cursorTime && cursorId) { values.push(cursorTime,cursorId); where += ` AND (v.published_at,v.id) < (${values.length-1}::timestamptz,${values.length}::uuid)`; }
     const q = await pool.query(`SELECT v.id,v.creator_id,v.caption,v.playback_url,v.thumbnail_key,v.duration_ms,v.view_count,v.published_at,

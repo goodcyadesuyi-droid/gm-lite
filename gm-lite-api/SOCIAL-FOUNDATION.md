@@ -48,7 +48,9 @@ All routes below use the verified AuthKit bearer token for member-specific actio
 
 Like creation and its notification are committed in one database transaction. Comment creation, reply-target validation and notification creation are also transactional. A reply target must belong to the same video. Saves and likes are idempotent through the database primary keys.
 
-These endpoints only expose published public videos at this stage. Follow requests for private accounts, follower-only visibility, comment moderation workflows, push/email delivery, and notification pagination cursors are not implemented yet.
+These endpoints only expose published public videos at this stage.
+
+The public and following feed query also excludes creators whose profile is private. Follow requests for private accounts are not implemented, so this conservative rule prevents their posts from appearing through either feed until an approved-request workflow exists. Follow requests for private accounts, follower-only visibility, comment moderation workflows, push/email delivery, and notification pagination cursors are not implemented yet.
 
 ## Verification required before production
 
@@ -72,3 +74,8 @@ Do not use production user data for destructive integration tests.
 
 The route derives the member ID from the verified AuthKit token, accepts only published public videos, validates the event type against the database constraint, and bounds `watchMs` to an integer from 0 to 900000. It writes to `gm_video_events`; it does not claim to rank or personalize the feed yet. Clients should send one impression per actual feed exposure and avoid generating events on every render.
 
+
+
+## Private-profile feed and metadata privacy hardening
+
+Public feed queries must exclude videos owned by profiles where `gm_profiles.is_private = TRUE`, even if a video row is individually marked public. Until approved-follower feed access is implemented and tested, this branch intentionally fails closed for private creators in both For You and Following feeds. Public profile responses report zero videos for private profiles and count only published videos with public visibility for public profiles; this avoids leaking the existence/count of hidden uploads. This does not replace authorization on playback URLs or object storage: media must remain private and be served only through short-lived, server-authorized playback URLs.
