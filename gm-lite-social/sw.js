@@ -1,4 +1,4 @@
-const VERSION = "gm-lite-2026-12-20-nav-update-2";
+const VERSION = "gm-lite-2026-12-20-nav-update-3";
 const CACHE = VERSION;
 const APP_FILES = ["./", "./index.html", "./app-auth.js", "./manifest.webmanifest", "./icon.svg"];
 
