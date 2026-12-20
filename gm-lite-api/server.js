@@ -233,7 +233,7 @@ app.get('/api/social/profiles/:username', dbReady, async (req,res) => {
     const q = await pool.query(`SELECT p.username,p.display_name,p.bio,p.avatar_url,p.is_private,p.created_at,
       (SELECT COUNT(*)::int FROM gm_follows f WHERE f.followed_id=p.user_id) AS followers,
       (SELECT COUNT(*)::int FROM gm_follows f WHERE f.follower_id=p.user_id) AS following,
-      (SELECT COUNT(*)::int FROM gm_videos v WHERE v.creator_id=p.user_id AND v.status='published') AS videos
+      CASE WHEN p.is_private THEN 0 ELSE (SELECT COUNT(*)::int FROM gm_videos v WHERE v.creator_id=p.user_id AND v.status='published' AND v.visibility='public') END AS videos
       FROM gm_profiles p WHERE lower(p.username)=lower($1)`,[username]);
     if (!q.rowCount) return res.status(404).json({error:'Profile not found'});
     res.json({profile:q.rows[0]});
