@@ -1,3 +1,4 @@
+## Existing foundation and API notes
 # G.M LITE social foundation migration
 
 This is an additive PostgreSQL migration for the first persistent social graph and feed foundation. It intentionally leaves the existing LIVE tables and endpoints untouched.
@@ -79,3 +80,40 @@ The route derives the member ID from the verified AuthKit token, accepts only pu
 ## Private-profile feed and metadata privacy hardening
 
 Public feed queries must exclude videos owned by profiles where `gm_profiles.is_private = TRUE`, even if a video row is individually marked public. Until approved-follower feed access is implemented and tested, this branch intentionally fails closed for private creators in both For You and Following feeds. Public profile responses report zero videos for private profiles and count only published videos with public visibility for public profiles; this avoids leaking the existence/count of hidden uploads. This does not replace authorization on playback URLs or object storage: media must remain private and be served only through short-lived, server-authorized playback URLs.
+
+
+## Social foundation v2: stories, safety, discovery and creator collections
+
+The additive migration `gm-lite-api/schema-social-v2.sql` extends v1 without changing existing LIVE tables. Apply it only after v1 and after taking a database backup:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f gm-lite-api/schema-social-v2.sql
+```
+
+It adds:
+
+- `gm_stories`, `gm_story_views`, `gm_story_reactions`: expiring story metadata, viewer lists and reactions. Stories default to a 24-hour lifetime; feed queries must always filter `status='published' AND expires_at > NOW()`.
+- `gm_user_blocks`: directional block relationships. Every profile, feed, search, comment and messaging query must exclude blocked relationships in both directions.
+- `gm_reports`: a durable moderation queue with review states. A report is an intake record, not an automatic suspension or content removal.
+- `gm_hashtags`, `gm_video_hashtags`: normalized hashtag discovery and video links.
+- `gm_playlists`, `gm_playlist_videos`: creator-owned ordered video collections.
+- `gm_video_reposts`: idempotent repost relationships.
+- `gm_verification_requests`: human-reviewed verification requests; approval must be an explicit admin action.
+
+### Required service behavior not implied by the schema
+
+The migration creates persistence only; it does not claim these features are wired to the client or API. Before exposing these tables, implement authenticated routes that derive user IDs from the verified AuthKit subject, enforce ownership and visibility, and check block relationships in both directions. Admin review routes must require a separate admin authorization check and write audit events. Story cleanup must be a scheduled worker that marks expired rows and deletes their object-storage assets; the database cannot delete CDN/object-storage files by itself. Never expose private story or video object keys as public URLs.
+
+### Safe verification plan
+
+Run against a disposable PostgreSQL database after applying v1 and v2:
+
+1. A story is excluded from the active feed after `expires_at` and its viewer/reaction rows cascade when metadata is purged.
+2. A block in either direction prevents feed/profile discovery and new direct interactions.
+3. A report creates a pending moderation item but does not automatically suspend a user or remove a video.
+4. Hashtags are stored lowercase and duplicate video/tag links are rejected by the primary key.
+5. Playlist positions cannot duplicate within one playlist, and users cannot modify another creator's playlist through the API.
+6. Reposting the same video twice remains one row; un-reposting affects only the caller.
+7. Only an authorized reviewer can change verification/report status.
+
+No migration has been run against the connected production database in this increment. Do not apply it to production until the backup, API authorization, and integration tests are complete.
