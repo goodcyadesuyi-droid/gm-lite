@@ -116,3 +116,19 @@ Run against a disposable PostgreSQL database after applying v1 and v2:
 7. Only an authorized reviewer can change verification/report status.
 
 No migration has been run against the connected production database in this increment. Do not apply it to production until the backup, API authorization, and integration tests are complete.
+
+
+## Safety API routes added with social foundation v2
+
+These routes are implemented in `gm-lite-api/server.js` and require a valid AuthKit bearer token:
+
+| Method | Route | Behavior |
+|---|---|---|
+| POST | `/api/social/blocks/:userId` | Block a known profile; removes follows in both directions |
+| DELETE | `/api/social/blocks/:userId` | Unblock an account blocked by the caller |
+| GET | `/api/social/me/blocks` | List the caller's blocked accounts |
+| POST | `/api/social/reports` | Submit a deduplicated moderation report |
+
+Block relationships are checked in the For You/Following feed, follow creation, video lookup for likes/saves/events, and comment creation. CORS preflight now permits the API's existing PUT, PATCH and DELETE methods. The report endpoint validates target categories and reason codes, and creates a pending review item only; it never automatically penalizes the reported account.
+
+The block/report routes depend on the v2 migration being applied to the API's PostgreSQL database first. The story, hashtag, playlist, repost and verification tables are persistence foundations only; matching routes and background workers are not implemented yet. Public profile lookup and the separate Supabase messaging client still need their own block-aware authorization checks before claiming complete block enforcement across every surface.
