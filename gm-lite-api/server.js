@@ -86,7 +86,7 @@ app.use(cors({
     if (allowedOrigins.includes(origin)) return callback(null, true);
     return callback(new Error('Origin not allowed'));
   },
-  methods: ['GET','POST','OPTIONS'],
+  methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
   allowedHeaders: ['Content-Type','Authorization'],
   optionsSuccessStatus: 204
 }));
@@ -264,6 +264,8 @@ app.post('/api/social/follows/:userId', authenticatedUser, dbReady, async (req,r
   try {
     const exists = await pool.query('SELECT user_id,is_private FROM gm_profiles WHERE user_id=$1',[target]);
     if (!exists.rowCount) return res.status(404).json({error:'Account not found'});
+    const blocked = await pool.query('SELECT 1 FROM gm_user_blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)',[req.member.id,target]);
+    if (blocked.rowCount) return res.status(403).json({error:'This interaction is unavailable because one account has blocked the other.'});
     if (exists.rows[0].is_private) return res.status(403).json({error:'This account is private; follow requests are not enabled yet.'});
     const result = await pool.query('INSERT INTO gm_follows(follower_id,followed_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING follower_id',
       [req.member.id,target]);
@@ -300,7 +302,11 @@ app.get('/api/social/feed', dbReady, async (req,res) => {
     if (mode === 'following' && !viewerId) return res.status(401).json({error:'Sign in to view your Following feed.'});
     const values = [limit + 1];
     let where = "v.status='published' AND v.visibility='public' AND v.published_at IS NOT NULL AND COALESCE(p.is_private,FALSE)=FALSE";
-    if (mode === 'following') { values.push(viewerId); where += ' AND EXISTS (SELECT 1 FROM gm_follows f WHERE f.follower_id=$2 AND f.followed_id=v.creator_id)'; }
+    if (viewerId) {
+      values.push(viewerId);
+      where += ' AND NOT EXISTS (SELECT 1 FROM gm_user_blocks b WHERE (b.blocker_id=$2 AND b.blocked_id=v.creator_id) OR (b.blocker_id=v.creator_id AND b.blocked_id=$2))';
+    }
+    if (mode === 'following') { if (!viewerId) return res.status(401).json({error:'Sign in to view your Following feed.'}); where += ' AND EXISTS (SELECT 1 FROM gm_follows f WHERE f.follower_id=$2 AND f.followed_id=v.creator_id)'; }
     if (cursorTime && cursorId) { values.push(cursorTime,cursorId); where += ` AND (v.published_at,v.id) < (${values.length-1}::timestamptz,${values.length}::uuid)`; }
     const q = await pool.query(`SELECT v.id,v.creator_id,v.caption,v.playback_url,v.thumbnail_key,v.duration_ms,v.view_count,v.published_at,
       p.username,p.display_name,p.avatar_url,
@@ -319,15 +325,78 @@ app.get('/api/social/feed', dbReady, async (req,res) => {
 
 // ---- Persistent social API v2: likes, comments, saves and notification inbox ----
 const validId = value => /^[0-9a-f-]{36}$/i.test(String(value || ''));
+const reportReasons = new Set(['spam','harassment','hate','violence','sexual_content','self_harm','misinformation','copyright','impersonation','other']);
+const reportTargets = new Set(['user','video','comment','message','story','live']);
 
-async function publishedVideo(videoId) {
+app.post('/api/social/blocks/:userId', authenticatedUser, dbReady, async (req,res) => {
+  const target = clean(req.params.userId,200);
+  if (!target || target === req.member.id) return res.status(400).json({error:'You cannot block this account.'});
+  try {
+    const exists = await pool.query('SELECT user_id FROM gm_profiles WHERE user_id=$1',[target]);
+    if (!exists.rowCount) return res.status(404).json({error:'Account not found'});
+    const result = await pool.query(
+      'INSERT INTO gm_user_blocks(blocker_id,blocked_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING blocked_id',
+      [req.member.id,target]);
+    await pool.query('DELETE FROM gm_follows WHERE (follower_id=$1 AND followed_id=$2) OR (follower_id=$2 AND followed_id=$1)',[req.member.id,target]);
+    res.status(result.rowCount ? 201 : 200).json({blocked:true,created:Boolean(result.rowCount)});
+  } catch(e) { console.error('block account',e); res.status(500).json({error:'Could not block account'}); }
+});
+
+app.delete('/api/social/blocks/:userId', authenticatedUser, dbReady, async (req,res) => {
+  const target = clean(req.params.userId,200);
+  if (!target) return res.status(400).json({error:'Account ID required'});
+  try {
+    const result = await pool.query('DELETE FROM gm_user_blocks WHERE blocker_id=$1 AND blocked_id=$2 RETURNING blocked_id',[req.member.id,target]);
+    res.json({blocked:false,deleted:Boolean(result.rowCount)});
+  } catch(e) { console.error('unblock account',e); res.status(500).json({error:'Could not unblock account'}); }
+});
+
+app.get('/api/social/me/blocks', authenticatedUser, dbReady, async (req,res) => {
+  try {
+    const q = await pool.query(
+      `SELECT b.blocked_id,p.username,p.display_name,p.avatar_url,b.created_at
+       FROM gm_user_blocks b LEFT JOIN gm_profiles p ON p.user_id=b.blocked_id
+       WHERE b.blocker_id=$1 ORDER BY b.created_at DESC`,[req.member.id]);
+    res.json({blockedAccounts:q.rows});
+  } catch(e) { console.error('list blocked accounts',e); res.status(500).json({error:'Could not load blocked accounts'}); }
+});
+
+app.post('/api/social/reports', authenticatedUser, dbReady, async (req,res) => {
+  const targetType = clean(req.body?.targetType,24);
+  const targetId = clean(req.body?.targetId,200);
+  const reason = clean(req.body?.reason,32);
+  const details = clean(req.body?.details,2000);
+  if (!reportTargets.has(targetType) || !targetId || !reportReasons.has(reason))
+    return res.status(400).json({error:'Choose a valid report target and reason.'});
+  if (targetType === 'user' && targetId === req.member.id)
+    return res.status(400).json({error:'You cannot report your own account.'});
+  try {
+    const result = await pool.query(
+      `INSERT INTO gm_reports(reporter_id,target_type,target_id,reason,details)
+       VALUES($1,$2,$3,$4,$5)
+       ON CONFLICT(reporter_id,target_type,target_id) DO NOTHING
+       RETURNING id,status,created_at`,
+      [req.member.id,targetType,targetId,reason,details]);
+    if (!result.rowCount) return res.status(200).json({reported:true,duplicate:true});
+    res.status(201).json({reported:true,report:result.rows[0]});
+  } catch(e) { console.error('submit report',e); res.status(500).json({error:'Could not submit report'}); }
+});
+
+async function publishedVideo(videoId, viewerId = null) {
   if (!validId(videoId)) return null;
-  const q = await pool.query("SELECT id,creator_id FROM gm_videos WHERE id=$1 AND status='published' AND visibility='public'",[videoId]);
+  const q = await pool.query(
+    `SELECT v.id,v.creator_id FROM gm_videos v
+     WHERE v.id=$1 AND v.status='published' AND v.visibility='public'
+       AND ($2::text IS NULL OR NOT EXISTS (
+         SELECT 1 FROM gm_user_blocks b
+         WHERE (b.blocker_id=$2 AND b.blocked_id=v.creator_id)
+            OR (b.blocker_id=v.creator_id AND b.blocked_id=$2)
+       ))`,[videoId,viewerId]);
   return q.rows[0] || null;
 }
 
 app.post('/api/social/videos/:videoId/like', authenticatedUser, dbReady, async (req,res) => {
-  const video = await publishedVideo(req.params.videoId);
+  const video = await publishedVideo(req.params.videoId,req.member.id);
   if (!video) return res.status(404).json({error:'Video not found'});
   const client = await pool.connect();
   try {
@@ -381,7 +450,7 @@ app.post('/api/social/videos/:videoId/comments', authenticatedUser, dbReady, asy
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const v = await client.query("SELECT id,creator_id FROM gm_videos WHERE id=$1 AND status='published' AND visibility='public' FOR SHARE",[req.params.videoId]);
+    const v = await client.query("SELECT id,creator_id FROM gm_videos WHERE id=$1 AND status='published' AND visibility='public' AND NOT EXISTS (SELECT 1 FROM gm_user_blocks b WHERE (b.blocker_id=$2 AND b.blocked_id=gm_videos.creator_id) OR (b.blocker_id=gm_videos.creator_id AND b.blocked_id=$2)) FOR SHARE",[req.params.videoId,req.member.id]);
     if (!v.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({error:'Video not found'}); }
     if (parentId) {
       const parent = await client.query("SELECT id FROM gm_comments WHERE id=$1 AND video_id=$2 AND status='visible'",[parentId,req.params.videoId]);
@@ -407,7 +476,7 @@ app.post('/api/social/videos/:videoId/comments', authenticatedUser, dbReady, asy
 });
 
 app.post('/api/social/videos/:videoId/save', authenticatedUser, dbReady, async (req,res) => {
-  const video = await publishedVideo(req.params.videoId);
+  const video = await publishedVideo(req.params.videoId,req.member.id);
   if (!video) return res.status(404).json({error:'Video not found'});
   try {
     const q = await pool.query('INSERT INTO gm_video_saves(user_id,video_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING video_id',[req.member.id,video.id]);
@@ -461,7 +530,7 @@ app.post('/api/social/videos/:videoId/events', authenticatedUser, dbReady, async
   if (!Number.isSafeInteger(watchMs) || watchMs < 0 || watchMs > 900000)
     return res.status(400).json({error:'watchMs must be an integer between 0 and 900000'});
   try {
-    const video = await publishedVideo(videoId);
+    const video = await publishedVideo(videoId,req.member.id);
     if (!video) return res.status(404).json({error:'Video not found'});
     const result = await pool.query(
       'INSERT INTO gm_video_events(video_id,user_id,event_type,watch_ms) VALUES($1,$2,$3,$4) RETURNING id,video_id,event_type,watch_ms,created_at',
