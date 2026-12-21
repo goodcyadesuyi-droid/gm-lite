@@ -1,4 +1,3 @@
-## Existing foundation and API notes
 # G.M LITE social foundation migration
 
 This is an additive PostgreSQL migration for the first persistent social graph and feed foundation. It intentionally leaves the existing LIVE tables and endpoints untouched.
