@@ -48,7 +48,9 @@ All routes below use the verified AuthKit bearer token for member-specific actio
 
 Like creation and its notification are committed in one database transaction. Comment creation, reply-target validation and notification creation are also transactional. A reply target must belong to the same video. Saves and likes are idempotent through the database primary keys.
 
-These endpoints only expose published public videos at this stage. Follow requests for private accounts, follower-only visibility, comment moderation workflows, push/email delivery, and notification pagination cursors are not implemented yet.
+These endpoints only expose published public videos at this stage.
+
+The public and following feed query also excludes creators whose profile is private. Follow requests for private accounts are not implemented, so this conservative rule prevents their posts from appearing through either feed until an approved-request workflow exists. Follow requests for private accounts, follower-only visibility, comment moderation workflows, push/email delivery, and notification pagination cursors are not implemented yet.
 
 ## Verification required before production
 
@@ -72,3 +74,61 @@ Do not use production user data for destructive integration tests.
 
 The route derives the member ID from the verified AuthKit token, accepts only published public videos, validates the event type against the database constraint, and bounds `watchMs` to an integer from 0 to 900000. It writes to `gm_video_events`; it does not claim to rank or personalize the feed yet. Clients should send one impression per actual feed exposure and avoid generating events on every render.
 
+
+
+## Private-profile feed and metadata privacy hardening
+
+Public feed queries must exclude videos owned by profiles where `gm_profiles.is_private = TRUE`, even if a video row is individually marked public. Until approved-follower feed access is implemented and tested, this branch intentionally fails closed for private creators in both For You and Following feeds. Public profile responses report zero videos for private profiles and count only published videos with public visibility for public profiles; this avoids leaking the existence/count of hidden uploads. This does not replace authorization on playback URLs or object storage: media must remain private and be served only through short-lived, server-authorized playback URLs.
+
+
+## Social foundation v2: stories, safety, discovery and creator collections
+
+The additive migration `gm-lite-api/schema-social-v2.sql` extends v1 without changing existing LIVE tables. Apply it only after v1 and after taking a database backup:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f gm-lite-api/schema-social-v2.sql
+```
+
+It adds:
+
+- `gm_stories`, `gm_story_views`, `gm_story_reactions`: expiring story metadata, viewer lists and reactions. Stories default to a 24-hour lifetime; feed queries must always filter `status='published' AND expires_at > NOW()`.
+- `gm_user_blocks`: directional block relationships. Every profile, feed, search, comment and messaging query must exclude blocked relationships in both directions.
+- `gm_reports`: a durable moderation queue with review states. A report is an intake record, not an automatic suspension or content removal.
+- `gm_hashtags`, `gm_video_hashtags`: normalized hashtag discovery and video links.
+- `gm_playlists`, `gm_playlist_videos`: creator-owned ordered video collections.
+- `gm_video_reposts`: idempotent repost relationships.
+- `gm_verification_requests`: human-reviewed verification requests; approval must be an explicit admin action.
+
+### Required service behavior not implied by the schema
+
+The migration creates persistence only; it does not claim these features are wired to the client or API. Before exposing these tables, implement authenticated routes that derive user IDs from the verified AuthKit subject, enforce ownership and visibility, and check block relationships in both directions. Admin review routes must require a separate admin authorization check and write audit events. Story cleanup must be a scheduled worker that marks expired rows and deletes their object-storage assets; the database cannot delete CDN/object-storage files by itself. Never expose private story or video object keys as public URLs.
+
+### Safe verification plan
+
+Run against a disposable PostgreSQL database after applying v1 and v2:
+
+1. A story is excluded from the active feed after `expires_at` and its viewer/reaction rows cascade when metadata is purged.
+2. A block in either direction prevents feed/profile discovery and new direct interactions.
+3. A report creates a pending moderation item but does not automatically suspend a user or remove a video.
+4. Hashtags are stored lowercase and duplicate video/tag links are rejected by the primary key.
+5. Playlist positions cannot duplicate within one playlist, and users cannot modify another creator's playlist through the API.
+6. Reposting the same video twice remains one row; un-reposting affects only the caller.
+7. Only an authorized reviewer can change verification/report status.
+
+No migration has been run against the connected production database in this increment. Do not apply it to production until the backup, API authorization, and integration tests are complete.
+
+
+## Safety API routes added with social foundation v2
+
+These routes are implemented in `gm-lite-api/server.js` and require a valid AuthKit bearer token:
+
+| Method | Route | Behavior |
+|---|---|---|
+| POST | `/api/social/blocks/:userId` | Block a known profile; removes follows in both directions |
+| DELETE | `/api/social/blocks/:userId` | Unblock an account blocked by the caller |
+| GET | `/api/social/me/blocks` | List the caller's blocked accounts |
+| POST | `/api/social/reports` | Submit a deduplicated moderation report |
+
+Block relationships are checked in the For You/Following feed, follow creation, video lookup for likes/saves/events, and comment creation. CORS preflight now permits the API's existing PUT, PATCH and DELETE methods. The report endpoint validates target categories and reason codes, and creates a pending review item only; it never automatically penalizes the reported account.
+
+The block/report routes depend on the v2 migration being applied to the API's PostgreSQL database first. The story, hashtag, playlist, repost and verification tables are persistence foundations only; matching routes and background workers are not implemented yet. Public profile lookup and the separate Supabase messaging client still need their own block-aware authorization checks before claiming complete block enforcement across every surface.
