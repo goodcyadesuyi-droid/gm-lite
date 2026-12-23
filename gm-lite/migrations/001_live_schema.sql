@@ -44,7 +44,12 @@ CREATE TABLE IF NOT EXISTS live_gifts (
   sender_name VARCHAR(48) NOT NULL,
   gift_type VARCHAR(24) NOT NULL
     CHECK (gift_type IN ('heart', 'star', 'fire', 'crown')),
-  gift_value INTEGER NOT NULL CHECK (gift_value IN (1, 5, 10, 25)),
+  gift_value INTEGER NOT NULL CHECK (
+      (gift_type = 'heart' AND gift_value = 1) OR
+      (gift_type = 'star' AND gift_value = 5) OR
+      (gift_type = 'fire' AND gift_value = 10) OR
+      (gift_type = 'crown' AND gift_value = 25)
+    ),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
