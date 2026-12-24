@@ -42,7 +42,31 @@ export default asyncRoute(async (req, res) => {
   const db = () => getDb();
 
   if (req.method === 'GET' && parts[0] === 'health') {
-    return send(res, 200, { ok: true, service: 'gm-lite-live-api', databaseConfigured: Boolean(process.env.DATABASE_URL), authConfigured: Boolean(process.env.WORKOS_CLIENT_ID), liveKitConfigured: liveKitReady() });
+    // Distinguish configured credentials from working infrastructure.
+    let databaseConnected = false;
+    let liveSchemaReady = false;
+    if (process.env.DATABASE_URL) {
+      try {
+        const health = await db().query(
+          "SELECT to_regclass('public.live_sessions') AS sessions, to_regclass('public.live_chat') AS chat, to_regclass('public.live_gifts') AS gifts"
+        );
+        databaseConnected = true;
+        liveSchemaReady = Boolean(health.rows[0]?.sessions && health.rows[0]?.chat && health.rows[0]?.gifts);
+      } catch (error) {
+        console.error('G.M LITE LIVE database health check failed:', error);
+      }
+    }
+    const liveKitConfigured = liveKitReady();
+    return send(res, 200, {
+      ok: true,
+      service: 'gm-lite-live-api',
+      status: databaseConnected && liveSchemaReady && liveKitConfigured ? 'ready' : 'degraded',
+      databaseConfigured: Boolean(process.env.DATABASE_URL),
+      databaseConnected,
+      liveSchemaReady,
+      authConfigured: Boolean(process.env.WORKOS_CLIENT_ID),
+      liveKitConfigured
+    });
   }
 
   if (req.method === 'GET' && parts.length === 1 && parts[0] === 'rooms') {
