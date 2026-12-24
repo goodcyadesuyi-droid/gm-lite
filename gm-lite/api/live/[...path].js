@@ -60,7 +60,7 @@ export default asyncRoute(async (req, res) => {
     return send(res, 200, {
       ok: true,
       service: 'gm-lite-live-api',
-      status: databaseConnected && liveSchemaReady && liveKitConfigured ? 'ready' : 'degraded',
+      status: databaseConnected && liveSchemaReady && liveKitConfigured && Boolean(process.env.WORKOS_CLIENT_ID) ? 'ready' : 'degraded',
       databaseConfigured: Boolean(process.env.DATABASE_URL),
       databaseConnected,
       liveSchemaReady,
