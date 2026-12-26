@@ -1,0 +1,114 @@
+import { cleanText, getDb, requireUser } from '../../lib/live.js';
+
+function send(res, status, body) { return res.status(status).json(body); }
+function asyncRoute(handler) {
+  return async (req, res) => {
+    const allowed = (process.env.CORS_ORIGIN || '').split(',').map(x => x.trim()).filter(Boolean);
+    const origin = req.headers.origin;
+    if (origin && allowed.length && !allowed.includes(origin)) return send(res, 403, { error: 'Origin not allowed' });
+    if (origin && allowed.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, PATCH, POST, OPTIONS');
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    try { await handler(req, res); }
+    catch (error) {
+      if (error.message === 'UNAUTHORIZED') return send(res, 401, { error: 'Sign in to G.M LITE first.' });
+      if (error.message === 'AUTH_NOT_CONFIGURED') return send(res, 503, { error: 'Authentication is not configured.' });
+      if (error.message === 'DATABASE_NOT_CONFIGURED') return send(res, 503, { error: 'The G.M LITE database is not connected.' });
+      if (error.code === '23505') return send(res, 409, { error: 'That username or account already exists.' });
+      console.error('G.M LITE social API:', error);
+      return send(res, 500, { error: 'The social request could not be completed.' });
+    }
+  };
+}
+
+async function ensureUser(db, user) {
+  await db.query(
+    `INSERT INTO users(id,status) VALUES($1,'active')
+     ON CONFLICT(id) DO UPDATE SET updated_at=NOW()`,
+    [user.id]
+  );
+}
+
+export default asyncRoute(async (req, res) => {
+  const user = await requireUser(req);
+  const db = getDb();
+  await ensureUser(db, user);
+  const path = new URL(req.url, 'https://gm-lite.invalid').pathname
+    .replace(/\\/+$/, '').split('/').filter(Boolean).slice(2);
+
+  if (path.length === 1 && path[0] === 'me' && req.method === 'GET') {
+    const result = await db.query(
+      `SELECT u.id,p.username,p.display_name,p.bio,p.avatar_key,p.is_private,p.created_at,
+        (SELECT COUNT(*)::int FROM follows f WHERE f.followed_id=u.id) AS followers,
+        (SELECT COUNT(*)::int FROM follows f WHERE f.follower_id=u.id) AS following,
+        (SELECT COUNT(*)::int FROM videos v WHERE v.creator_id=u.id AND v.status='published') AS videos
+       FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1`, [user.id]
+    );
+    return send(res, 200, { profile: result.rows[0] || { id: user.id, needsSetup: true } });
+  }
+
+  if (path.length === 1 && path[0] === 'profile' && req.method === 'PATCH') {
+    const username = cleanText(req.body?.username, 30);
+    const displayName = cleanText(req.body?.displayName, 48);
+    const bio = cleanText(req.body?.bio, 160);
+    if (!/^[A-Za-z0-9_]{3,30}$/.test(username)) return send(res, 400, { error: 'Username must be 3–30 letters, numbers or underscores.' });
+    if (!displayName) return send(res, 400, { error: 'Display name is required.' });
+    const result = await db.query(
+      `INSERT INTO profiles(user_id,username,display_name,bio)
+       VALUES($1,$2,$3,$4)
+       ON CONFLICT(user_id) DO UPDATE SET username=EXCLUDED.username,
+         display_name=EXCLUDED.display_name,bio=EXCLUDED.bio,updated_at=NOW()
+       RETURNING user_id,username,display_name,bio,avatar_key,is_private,created_at,updated_at`,
+      [user.id, username.toLowerCase(), displayName, bio]
+    );
+    return send(res, 200, { profile: result.rows[0] });
+  }
+
+  if (path.length === 2 && path[0] === 'follow' && req.method === 'POST') {
+    const targetId = cleanText(path[1], 200);
+    if (!targetId || targetId === user.id) return send(res, 400, { error: 'You cannot follow this account.' });
+    const target = await db.query('SELECT id FROM users WHERE id=$1 AND status=\'active\'', [targetId]);
+    if (!target.rowCount) return send(res, 404, { error: 'Account not found.' });
+    const result = await db.query(
+      `INSERT INTO follows(follower_id,followed_id) VALUES($1,$2)
+       ON CONFLICT(follower_id,followed_id) DO NOTHING RETURNING follower_id`,
+      [user.id, targetId]
+    );
+    return send(res, 200, { following: true, created: Boolean(result.rowCount) });
+  }
+
+  if (path.length === 2 && path[0] === 'follow' && req.method === 'DELETE') {
+    const targetId = cleanText(path[1], 200);
+    if (!targetId || targetId === user.id) return send(res, 400, { error: 'Invalid account.' });
+    const result = await db.query('DELETE FROM follows WHERE follower_id=$1 AND followed_id=$2 RETURNING follower_id', [user.id, targetId]);
+    return send(res, 200, { following: false, deleted: Boolean(result.rowCount) });
+  }
+
+  if (path.length === 1 && path[0] === 'feed' && req.method === 'GET') {
+    const cursor = req.query?.before ? new Date(req.query.before) : null;
+    if (cursor && Number.isNaN(cursor.getTime())) return send(res, 400, { error: 'Invalid feed cursor.' });
+    const limit = Math.min(Math.max(Number.parseInt(req.query?.limit || '10', 10) || 10, 1), 20);
+    const result = await db.query(
+      `SELECT v.id,v.creator_id,v.caption,v.playback_key,v.thumbnail_key,v.mime_type,v.duration_ms,v.published_at,
+        p.username,p.display_name,p.avatar_key,
+        (SELECT COUNT(*)::int FROM video_likes l WHERE l.video_id=v.id) AS likes,
+        EXISTS(SELECT 1 FROM video_likes mine WHERE mine.video_id=v.id AND mine.user_id=$1) AS liked,
+        EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=v.creator_id) AS followed
+       FROM videos v JOIN profiles p ON p.user_id=v.creator_id
+       WHERE v.status='published' AND v.visibility='public'
+         AND ($2::timestamptz IS NULL OR v.published_at < $2)
+       ORDER BY v.published_at DESC NULLS LAST,v.created_at DESC
+       LIMIT $3`,
+      [user.id, cursor ? cursor.toISOString() : null, limit]
+    );
+    const nextCursor = result.rows.length ? result.rows[result.rows.length - 1].published_at : null;
+    return send(res, 200, { videos: result.rows, nextCursor, hasMore: result.rows.length === limit });
+  }
+
+  return send(res, 404, { error: 'G.M LITE social endpoint not found.' });
+});
