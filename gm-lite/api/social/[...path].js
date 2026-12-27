@@ -11,7 +11,7 @@ function asyncRoute(handler) {
       res.setHeader('Vary', 'Origin');
     }
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, PATCH, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, PATCH, POST, DELETE, OPTIONS');
     res.setHeader('Cache-Control', 'no-store');
     if (req.method === 'OPTIONS') return res.status(204).end();
     try { await handler(req, res); }
@@ -87,6 +87,42 @@ export default asyncRoute(async (req, res) => {
     if (!targetId || targetId === user.id) return send(res, 400, { error: 'Invalid account.' });
     const result = await db.query('DELETE FROM follows WHERE follower_id=$1 AND followed_id=$2 RETURNING follower_id', [user.id, targetId]);
     return send(res, 200, { following: false, deleted: Boolean(result.rowCount) });
+  }
+
+  if (path.length === 2 && path[0] === 'like' && req.method === 'POST') {
+    const videoId = cleanText(path[1], 64);
+    const result = await db.query(
+      `WITH target AS (
+         SELECT id,creator_id FROM videos
+         WHERE id=$1::uuid AND status='published' AND visibility='public'
+       ), added AS (
+         INSERT INTO video_likes(user_id,video_id)
+         SELECT $2,id FROM target
+         ON CONFLICT(user_id,video_id) DO NOTHING RETURNING video_id
+       ), notice AS (
+         INSERT INTO notifications(recipient_id,actor_id,kind,entity_id)
+         SELECT target.creator_id,$2,'like',target.id::text
+         FROM target JOIN added ON added.video_id=target.id
+         WHERE target.creator_id <> $2 RETURNING id
+       )
+       SELECT EXISTS(SELECT 1 FROM target) AS accessible,
+              EXISTS(SELECT 1 FROM added) AS created`,
+      [videoId, user.id]
+    );
+    if (!result.rows[0]?.accessible) return send(res, 404, { error: 'Video not found or unavailable.' });
+    return send(res, 200, { liked: true, created: result.rows[0].created });
+  }
+
+  if (path.length === 2 && path[0] === 'like' && req.method === 'DELETE') {
+    const videoId = cleanText(path[1], 64);
+    const result = await db.query(
+      `DELETE FROM video_likes l USING videos v
+       WHERE l.video_id=v.id AND l.video_id=$1::uuid AND l.user_id=$2
+         AND v.status='published' AND v.visibility='public'
+       RETURNING l.video_id`,
+      [videoId, user.id]
+    );
+    return send(res, 200, { liked: false, deleted: Boolean(result.rowCount) });
   }
 
   if (path.length === 1 && path[0] === 'feed' && req.method === 'GET') {
