@@ -125,6 +125,76 @@ export default asyncRoute(async (req, res) => {
     return send(res, 200, { liked: false, deleted: Boolean(result.rowCount) });
   }
 
+  if (path.length === 2 && path[0] === 'comments' && req.method === 'GET') {
+    const videoId = cleanText(path[1], 64);
+    const limit = Math.min(Math.max(Number.parseInt(req.query?.limit || '20', 10) || 20, 1), 50);
+    const before = req.query?.before ? new Date(req.query.before) : null;
+    if (before && Number.isNaN(before.getTime())) return send(res, 400, { error: 'Invalid comments cursor.' });
+    const video = await db.query(
+      "SELECT id FROM videos WHERE id=$1::uuid AND status='published' AND visibility='public'",
+      [videoId]
+    );
+    if (!video.rowCount) return send(res, 404, { error: 'Video not found or unavailable.' });
+    const result = await db.query(
+      `SELECT c.id,c.video_id,c.parent_id,c.body,c.created_at,
+        p.username,p.display_name,p.avatar_key
+       FROM comments c JOIN profiles p ON p.user_id=c.author_id
+       WHERE c.video_id=$1::uuid AND c.status='visible'
+         AND ($2::timestamptz IS NULL OR c.created_at < $2)
+       ORDER BY c.created_at DESC LIMIT $3`,
+      [videoId, before ? before.toISOString() : null, limit]
+    );
+    const nextCursor = result.rows.length ? result.rows[result.rows.length - 1].created_at : null;
+    return send(res, 200, { comments: result.rows, nextCursor, hasMore: result.rows.length === limit });
+  }
+
+  if (path.length === 2 && path[0] === 'comments' && req.method === 'POST') {
+    const videoId = cleanText(path[1], 64);
+    const body = cleanText(req.body?.body, 2000);
+    const parentId = req.body?.parentId ? cleanText(req.body.parentId, 64) : null;
+    if (!body) return send(res, 400, { error: 'Comment cannot be empty.' });
+    const result = await db.query(
+      `WITH target AS (
+         SELECT id,creator_id FROM videos
+         WHERE id=$1::uuid AND status='published' AND visibility='public'
+       ), parent AS (
+         SELECT c.id,c.author_id FROM comments c JOIN target t ON t.id=c.video_id
+         WHERE c.id=$2::uuid AND c.status='visible'
+       ), added AS (
+         INSERT INTO comments(video_id,author_id,parent_id,body)
+         SELECT target.id,$3,parent.id,$4 FROM target
+         LEFT JOIN parent ON ($2::uuid IS NULL OR parent.id IS NOT NULL)
+         WHERE $2::uuid IS NULL OR parent.id IS NOT NULL
+         RETURNING id,video_id,parent_id,body,created_at
+       ), notice AS (
+         INSERT INTO notifications(recipient_id,actor_id,kind,entity_id)
+         SELECT target.creator_id,$3,'comment',target.id::text
+         FROM target JOIN added ON added.video_id=target.id
+         WHERE target.creator_id <> $3 RETURNING id
+       )
+       SELECT EXISTS(SELECT 1 FROM target) AS accessible,
+              EXISTS(SELECT 1 FROM parent) AS parent_exists,
+              (SELECT row_to_json(added) FROM added) AS comment`,
+      [videoId, parentId, user.id, body]
+    );
+    const row = result.rows[0];
+    if (!row?.accessible) return send(res, 404, { error: 'Video not found or unavailable.' });
+    if (parentId && !row.parent_exists) return send(res, 400, { error: 'Reply target is not a visible comment on this video.' });
+    return send(res, 201, { comment: row.comment });
+  }
+
+  if (path.length === 1 && path[0] === 'notifications' && req.method === 'GET') {
+    const limit = Math.min(Math.max(Number.parseInt(req.query?.limit || '20', 10) || 20, 1), 50);
+    const result = await db.query(
+      `SELECT n.id,n.kind,n.entity_id,n.payload,n.read_at,n.created_at,
+        p.username AS actor_username,p.display_name AS actor_display_name,p.avatar_key AS actor_avatar_key
+       FROM notifications n LEFT JOIN profiles p ON p.user_id=n.actor_id
+       WHERE n.recipient_id=$1 ORDER BY n.created_at DESC LIMIT $2`,
+      [user.id, limit]
+    );
+    return send(res, 200, { notifications: result.rows });
+  }
+
   if (path.length === 1 && path[0] === 'feed' && req.method === 'GET') {
     const cursor = req.query?.before ? new Date(req.query.before) : null;
     if (cursor && Number.isNaN(cursor.getTime())) return send(res, 400, { error: 'Invalid feed cursor.' });
