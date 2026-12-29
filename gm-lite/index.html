@@ -498,6 +498,10 @@ async function signOutOfGMLite(){
 $('workosSignIn')?.addEventListener('click',()=>startWorkOSFlow('signIn'));
 $('workosSignUp')?.addEventListener('click',()=>startWorkOSFlow('signUp'));
 $('profileLogout')?.addEventListener('click',signOutOfGMLite);
+$('loginOpen')?.addEventListener('click',()=>{
+ if(authkit?.getUser()) showPage('profile');
+ else $('loginModal')?.classList.remove('hidden');
+});
 await loadWorkOSConfig();
 const restoredUser=await refreshAuth();
 if(location.pathname.replace(/\/+$/, '')==='/login'){
