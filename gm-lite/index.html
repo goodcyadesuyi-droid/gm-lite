@@ -104,6 +104,58 @@ body:has(#home.active) .hero,body:has(#home.active) .nav{display:none}
 .loading-dots i:last-child{background:#f02b65;transform:translateX(-2px);animation-delay:.25s}
 @keyframes gmPulse{from{opacity:.55;transform:scale(.82)}to{opacity:1;transform:scale(1.12)}}
 @media(min-width:760px){body:has(#home.active) .app{max-width:none}.home-tabs{justify-content:center}.home-feed-shell{max-width:760px;margin:auto}}
+
+/* Immersive full-screen vertical video feed */
+html,body{width:100%;height:100%;min-height:100%;overscroll-behavior-y:none}
+body:has(#home.active){overflow:hidden;background:#000}
+body:has(#home.active) .app{width:100vw;max-width:none;height:100dvh;min-height:100dvh;padding:0;margin:0;overflow:hidden}
+body:has(#home.active) .top{position:fixed;top:env(safe-area-inset-top);left:0;right:0;z-index:42;padding:10px 14px;background:linear-gradient(180deg,#000b,transparent);border:0;backdrop-filter:none}
+body:has(#home.active) .top .gm-brand-wordmark{display:none}
+body:has(#home.active) .top .gm-brand-circle{width:38px;height:38px;flex-basis:38px;font-size:13px}
+body:has(#home.active) .top .top-actions button{background:#1118;border-color:#ffffff35}
+body:has(#home.active) .hero,body:has(#home.active) .nav{display:none}
+#home.section.active{position:fixed;inset:0;z-index:1;display:block;width:100vw;height:100dvh;min-height:100dvh;padding:0;margin:0;overflow:hidden;background:#000}
+#home .home-tabs{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:40;width:max-content;max-width:calc(100vw - 120px);padding:10px 8px;background:#05050555;border-radius:99px;backdrop-filter:blur(12px);gap:17px}
+#home .home-tabs button{font-size:15px;text-shadow:0 1px 3px #000}
+#home .home-tabs .live-tab{display:none}
+#home .home-feed-shell{position:absolute;inset:0;width:100%;height:100%;max-width:none;margin:0;padding:0}
+#home .home-feed-shell>.panel{display:none!important}
+#home #videoFeed{position:absolute;inset:0;width:100%;height:100%;display:block;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none;background:#000}
+#home #videoFeed::-webkit-scrollbar{display:none}
+#home .video-post{position:relative;width:100vw;height:100dvh;min-height:100dvh;margin:0;border:0;border-radius:0;overflow:hidden;display:block;scroll-snap-align:start;scroll-snap-stop:always;background:#000}
+#home .video-post .video-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#home .video-post .video-placeholder{position:absolute;inset:0;min-height:100%;height:100%;display:grid;place-items:center;padding:28px;background:radial-gradient(circle at 50% 42%,#25354d,#05070c 72%);color:white}
+#home .video-post .video-placeholder h3{font-size:clamp(22px,4vw,34px)}
+#home .video-post .video-placeholder p{max-width:360px;color:#d2d7e2}
+#home .video-post .video-info{position:absolute;z-index:5;left:0;right:82px;bottom:calc(78px + env(safe-area-inset-bottom));padding:18px 16px 18px;background:linear-gradient(0deg,#000c,transparent);color:#fff}
+#home .video-post .video-info b{font-size:15px}
+#home .video-post .video-info p{margin:7px 0 0;color:#fff;font-size:13px;line-height:1.4;text-shadow:0 1px 4px #000}
+#home .video-post .video-info .creator-handle{display:block;font-weight:800;margin-bottom:5px}
+#home .video-post .video-rail{position:absolute;z-index:6;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:15px}
+#home .video-post .video-rail button{width:48px;height:48px;padding:0;border:0;border-radius:50%;background:#1117;color:#fff;font-size:25px;text-shadow:0 1px 4px #000;display:grid;place-items:center}
+#home .video-post .video-rail button.liked{color:#ff3768}
+#home .video-post .video-rail small{display:block;margin-top:-12px;font-size:11px;color:#fff;text-shadow:0 1px 4px #000}
+#home .video-post .video-rail .creator-follow{border:2px solid #fff;background:linear-gradient(135deg,#28d9d0,#ef3268);font-size:15px;font-weight:900}
+#home .video-post .video-sound{position:absolute;right:16px;bottom:calc(28px + env(safe-area-inset-bottom));z-index:7;color:#fff;font-size:11px}
+#home .feed-empty{height:100%;min-height:100dvh;display:grid;place-items:center;text-align:center;padding:30px;color:#fff;background:#050505}
+#home .feed-empty p{max-width:320px;color:#c3c7d1;line-height:1.5}
+body:has(#home.active) .bottom{z-index:45;justify-content:space-around;gap:2px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#050505eF;border-top:1px solid #ffffff1a}
+body:has(#home.active) .bottom button{min-width:0;flex:1;padding:6px 3px;background:transparent;border-radius:14px;color:#bfc3cd}
+body:has(#home.active) .bottom button.active{color:#fff;background:transparent;box-shadow:none}
+body:has(#home.active) .bottom button b{font-size:23px;line-height:1.1}
+body:has(#home.active) .bottom button[data-page="create"] b{width:48px;height:32px;border-radius:10px;background:#fff;color:#090909;box-shadow:-3px 0 #27d7d1,3px 0 #f32e68;display:grid;place-items:center;font-size:25px}
+@media(min-width:760px){
+ #home .video-post .video-info{left:clamp(22px,5vw,80px);right:110px;bottom:calc(88px + env(safe-area-inset-bottom))}
+ #home .video-post .video-rail{right:clamp(18px,3vw,44px);bottom:calc(105px + env(safe-area-inset-bottom));gap:18px}
+ #home .home-tabs{gap:24px}
+}
+@media(max-width:520px){
+ #home .home-tabs{gap:14px;max-width:calc(100vw - 108px)}
+ #home .home-tabs button{font-size:14px}
+ #home .video-post .video-info{left:10px;right:76px;padding-left:8px}
+ #home .video-post .video-rail{right:8px;gap:12px}
+}
+
 </style>
 </head>
 <body><div id="loadingScreen" aria-label="Loading G.M LITE"><div class="loading-dots"><i></i><i></i></div></div><main class="app">
@@ -112,10 +164,9 @@ body:has(#home.active) .hero,body:has(#home.active) .nav{display:none}
 <nav class="nav" aria-label="Main navigation">
 <button class="active" data-page="home">Home</button><button data-page="friends">Friends</button><button data-page="community">Groups</button><button data-page="discover">Discover</button><button data-page="create">Create +</button><button data-page="profile">Profile</button><button data-page="about">About</button><button data-page="settings">Settings</button>
 </nav>
-<section id="home" class="section active"><div class="home-tabs"><button class="live-tab" data-go="live">▣ LIVE</button><button data-home-tab="stem">STEM</button><button data-home-tab="following">Following</button><button class="active" data-home-tab="for-you">For You</button><button id="homeSearch" aria-label="Search">⌕</button></div><div class="home-feed-shell">
-<div class="panel"><div class="row"><div><div class="eyebrow">LIVE NOW</div><h2>Creators who are live</h2></div><button class="cta" data-go="live">＋ Go Live</button></div><div id="liveDirectory" class="live-directory"><span class="muted">Checking live creators…</span></div></div>
-<div class="panel"><div class="row"><h2>Stories</h2><button data-go="friends">Your friends</button></div><div class="story-row"><div class="story"><div class="story-ring"><span>＋</span></div>Add status</div><div class="story"><div class="story-ring"><span>G</span></div>Goodcy</div><div class="story"><div class="story-ring"><span>M</span></div>Micky</div><div class="story"><div class="story-ring"><span>🎬</span></div>Creators</div></div></div>
-<div class="panel"><div class="row"><h2>For You</h2><button id="feedRefresh">↻</button></div><div id="videoFeed" class="video-feed"><article class="video-post"><div class="video-placeholder"><div><button aria-label="Play preview">▶</button><h3>Your video feed starts here</h3><p class="muted">Create a video post or explore community content.</p></div></div><div class="video-info"><b>Welcome to G.M LITE</b><p class="muted">Goodcy & Micky · Creator community</p></div></article></div></div>
+<section id="home" class="section active" aria-label="G.M LITE video feed">
+<div class="home-tabs" role="tablist" aria-label="Video feeds"><button data-home-tab="stem">STEM</button><button data-home-tab="following">Following</button><button class="active" data-home-tab="for-you">For You</button><button id="homeSearch" aria-label="Search videos">⌕</button></div>
+<div class="home-feed-shell"><div id="videoFeed" class="video-feed" aria-label="Swipe vertically to watch videos"><div class="feed-empty"><div><div class="gm-brand-circle" style="margin:0 auto 18px">G.M</div><h2>Your world, in motion.</h2><p>Published videos from G.M LITE creators will appear here. Create your first video to begin your feed.</p><button class="cta" data-go="create">＋ Create a video</button></div></div></div></div>
 </section>
 <section id="community" class="section">
 <div class="panel"><div class="eyebrow">CREATOR NETWORK</div><h2>Community.</h2><p class="muted">Discover edits. Find creators. Share your own.</p><div class="chips" id="feedFilters"><button class="chip active" data-filter="For You">For You</button><button class="chip" data-filter="Latest">Latest</button><button class="chip" data-filter="Trending">Trending</button><button class="chip" data-filter="Editors">Editors</button></div><div id="localFeed" class="feed-list"></div><div class="panel"><b>Community feed</b><p class="muted">Your G.M LITE posts appear here on this device. Cloud publishing, cross-device feeds and public creator accounts need a secure backend.</p><span class="status">Local preview feed · Cloud sync not connected</span></div><button class="cta" data-go="create">＋ Create an edit</button></div>
@@ -181,6 +232,58 @@ document.getElementById('publishLocal').addEventListener('click',async()=>{const
 let low=false;document.getElementById('lowPower').onclick=e=>{low=!low;document.body.style.animation='none';document.documentElement.style.scrollBehavior=low?'auto':'smooth';e.target.textContent=low?'On':'Off'};
 let light=false;document.getElementById('themeToggle').onclick=e=>{light=!light;document.body.style.background=light?'#edf0f8':'radial-gradient(ellipse at 50% -20%,#28355c 0,transparent 48%),#090b12';document.body.style.color=light?'#111827':'#f6f7fb';e.target.textContent=light?'Light':'Dark'};
 document.getElementById('sleepToggle').onclick=()=>document.getElementById('sleepOverlay').classList.remove('hidden');document.getElementById('wakeBtn').onclick=()=>document.getElementById('sleepOverlay').classList.add('hidden');const personaliseBtn=document.getElementById('personaliseBtn');if(personaliseBtn)personaliseBtn.onclick=()=>showPage('settings');renderFeed();
+
+
+// Immersive feed renderer: swipe-snap slides, full-bleed media and accessible actions.
+function renderImmersiveFeed(mode='for-you'){
+ const root=document.getElementById('videoFeed');if(!root)return;
+ const posts=readPosts().filter(p=>p.mediaUrl && (mode!=='stem'||/stem|science|tech|engineering|math/i.test((p.title||'')+' '+(p.caption||''))));
+ root.replaceChildren();
+ if(!posts.length){
+  const empty=document.createElement('div');empty.className='feed-empty';
+  const inner=document.createElement('div');const brand=document.createElement('div');brand.className='gm-brand-circle';brand.textContent='G.M';brand.style.cssText='margin:0 auto 18px';
+  const title=document.createElement('h2');title.textContent=mode==='following'?'Your Following feed':'Your world, in motion.';
+  const copy=document.createElement('p');copy.textContent=mode==='following'?'Follow creators to see their latest videos here.':'Published creator videos will appear here. Upload a video to start your G.M LITE feed.';
+  const create=document.createElement('button');create.className='cta';create.textContent='＋ Create a video';create.onclick=()=>showPage('create');
+  inner.append(brand,title,copy,create);empty.append(inner);root.append(empty);return;
+ }
+ posts.slice().reverse().forEach(post=>{
+  const slide=document.createElement('article');slide.className='video-post';slide.dataset.postId=String(post.id);
+  const media=post.mediaType?.startsWith('video/')?document.createElement('video'):document.createElement('img');
+  media.className='video-media';media.src=post.mediaUrl;
+  if(media.tagName==='VIDEO'){media.playsInline=true;media.loop=true;media.muted=true;media.preload='metadata';media.setAttribute('aria-label',post.title||'G.M LITE video')}
+  else media.alt=post.title||'G.M LITE creator post';
+  const info=document.createElement('div');info.className='video-info';
+  const handle=document.createElement('span');handle.className='creator-handle';handle.textContent='@'+(post.creator||'gm_lite_creator');
+  const title=document.createElement('b');title.textContent=post.title||'G.M LITE video';
+  const caption=document.createElement('p');caption.textContent=post.caption||'';
+  info.append(handle,title,caption);
+  const rail=document.createElement('div');rail.className='video-rail';
+  const follow=document.createElement('button');follow.className='creator-follow';follow.textContent='+';follow.setAttribute('aria-label','Follow creator');follow.onclick=()=>{const key='gmLiteFollowing';const list=JSON.parse(localStorage.getItem(key)||'[]');const name=post.creator||'gm_lite_creator';const idx=list.indexOf(name);if(idx>=0){list.splice(idx,1);follow.textContent='+'}else{list.push(name);follow.textContent='✓'}localStorage.setItem(key,JSON.stringify(list))};
+  const liked=()=>JSON.parse(localStorage.getItem('gmLiteLikedPosts')||'[]').includes(String(post.id));
+  const like=document.createElement('button');like.textContent=liked()?'♥':'♡';like.classList.toggle('liked',liked());like.setAttribute('aria-label','Like video');
+  const likeCount=document.createElement('small');likeCount.textContent=String(post.likes||0);
+  like.onclick=()=>{const ids=JSON.parse(localStorage.getItem('gmLiteLikedPosts')||'[]');const key=String(post.id);const index=ids.indexOf(key);if(index>=0)ids.splice(index,1);else ids.push(key);localStorage.setItem('gmLiteLikedPosts',JSON.stringify(ids));like.textContent=index>=0?'♡':'♥';like.classList.toggle('liked',index<0);likeCount.textContent=String(Math.max(0,(post.likes||0)+(index>=0?-1:1)))};
+  const comment=document.createElement('button');comment.textContent='☏';comment.setAttribute('aria-label','Comment on video');const commentCount=document.createElement('small');commentCount.textContent=String((post.comments||[]).length);
+  comment.onclick=()=>{const value=prompt('Write a comment');if(!value?.trim())return;const all=readPosts();const item=all.find(p=>String(p.id)===String(post.id));if(item){item.comments=item.comments||[];item.comments.push(value.trim());localStorage.setItem('gmLitePosts',JSON.stringify(all));commentCount.textContent=String(item.comments.length)}};
+  const save=document.createElement('button');save.textContent='▣';save.setAttribute('aria-label','Save video');save.onclick=()=>{const ids=JSON.parse(localStorage.getItem('gmLiteSavedPosts')||'[]');const key=String(post.id);if(!ids.includes(key))ids.push(key);localStorage.setItem('gmLiteSavedPosts',JSON.stringify(ids));save.textContent='✓'};
+  const share=document.createElement('button');share.textContent='↗';share.setAttribute('aria-label','Share video');share.onclick=async()=>{try{if(navigator.share)await navigator.share({title:post.title||'G.M LITE video',text:post.caption||'',url:location.href});else{await navigator.clipboard.writeText(location.href);share.textContent='✓'}}catch{}};
+  rail.append(follow,like,likeCount,comment,commentCount,save,share);
+  const sound=document.createElement('div');sound.className='video-sound';sound.textContent=media.tagName==='VIDEO'?'♫ Original sound':'G.M LITE';
+  slide.append(media,info,rail,sound);root.append(slide);
+ });
+ if('IntersectionObserver'in window){
+  const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{const v=entry.target.querySelector('video');if(!v)return;if(entry.isIntersecting&&entry.intersectionRatio>.65){v.play().catch(()=>{})}else v.pause()}),{root,threshold:[.25,.65,.9]});
+  root.querySelectorAll('.video-post').forEach(slide=>observer.observe(slide));
+ }
+}
+document.querySelectorAll('[data-home-tab]').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('[data-home-tab]').forEach(x=>x.classList.toggle('active',x===btn));
+ renderImmersiveFeed(btn.dataset.homeTab);
+}));
+document.getElementById('feedRefresh')?.addEventListener('click',()=>renderImmersiveFeed(document.querySelector('[data-home-tab].active')?.dataset.homeTab||'for-you'));
+document.getElementById('publishLocal')?.addEventListener('click',()=>setTimeout(()=>renderImmersiveFeed('for-you'),0));
+renderImmersiveFeed();
 
 function openModal(id){document.getElementById(id).classList.remove('hidden')}function closeModal(id){document.getElementById(id).classList.add('hidden')}
 document.getElementById('gmMenuOpen').onclick=()=>openModal('gmBrandMenu');
