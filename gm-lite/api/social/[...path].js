@@ -36,7 +36,7 @@ async function ensureUser(db, user) {
 
 export default asyncRoute(async (req, res) => {
   const path = new URL(req.url, 'https://gm-lite.invalid').pathname
-    .replace(/\\/+$/, '').split('/').filter(Boolean).slice(2);
+    .replace(/\/+$/, '').split('/').filter(Boolean).slice(2);
   const db = getDb();
 
   // The For You feed is public: guests can read public posts without a WorkOS session.
