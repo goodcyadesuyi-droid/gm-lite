@@ -149,10 +149,29 @@ body:has(#home.active) .hero,body:has(#home.active) .nav{display:none}
 }
 @media(prefers-reduced-motion:no-preference){#home .video-post{transition:background .2s ease}}
 
+
+/* Clean G.M LITE navigation and logo presentation */
+.gm-header-logo{width:42px;height:42px;object-fit:cover;border-radius:13px;display:block;box-shadow:0 2px 12px #0008}
+.gm-brand-button{display:flex;align-items:center;gap:10px}
+.gm-brand-wordmark{font-size:17px;letter-spacing:.04em}
+.bottom{height:calc(62px + env(safe-area-inset-bottom));padding:6px 10px calc(6px + env(safe-area-inset-bottom));gap:4px}
+.bottom button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:48px;max-width:none;font-size:10px;font-weight:600;color:#aeb8d2}
+.bottom button b{font-size:21px;line-height:1.1;font-weight:500}
+.bottom button span{font-size:10px}
+.bottom button.active{color:#fff;background:transparent}
+.bottom button.create-nav{flex:0 0 50px;max-width:50px;height:38px;margin:0 4px;border-radius:12px;background:#fff;color:#080b14;box-shadow:0 2px 12px #0006}
+.bottom button.create-nav b{font-size:31px;font-weight:400;line-height:1}
+#home .home-tabs{top:62px}
+#home .video-info{bottom:calc(75px + env(safe-area-inset-bottom))}
+#home .video-actions{bottom:calc(126px + env(safe-area-inset-bottom))}
+@media(min-width:760px){
+ .bottom{left:50%;right:auto;transform:translateX(-50%);width:min(560px,80vw);border:1px solid #ffffff20;border-radius:18px 18px 0 0}
+}
+
 </style>
 </head>
 <body><div id="loadingScreen" aria-label="Loading G.M LITE"><div class="loading-dots"><i></i><i></i></div></div><main class="app">
-<header class="top"><button class="gm-brand-button" id="gmMenuOpen" aria-label="Open G.M LITE information"><span class="gm-brand-circle">G.M</span><span class="gm-brand-wordmark">G.M <b>LITE</b></span></button><div class="top-actions"><button class="round-btn" id="searchOpen" aria-label="Search">⌕</button><button id="loginOpen">Log in</button></div></header>
+<header class="top"><button class="gm-brand-button" id="gmMenuOpen" aria-label="Open G.M LITE menu"><img class="gm-header-logo" src="/icon.svg" alt="G.M logo"><span class="gm-brand-wordmark">G.M <b>LITE</b></span></button><div class="top-actions"><button class="round-btn" id="searchOpen" aria-label="Search">⌕</button><button id="loginOpen">Log in</button></div></header>
 <section class="hero"><div class="mark">GM</div><div class="eyebrow">GOODY & Micky · CREATE · WATCH · CONNECT</div><h1>Your world, in motion.</h1><p>Watch entertaining videos, share your moments, create edits and stay connected with friends.</p></section>
 <nav class="nav" aria-label="Main navigation">
 <button class="active" data-page="home">Home</button><button data-page="friends">Friends</button><button data-page="community">Groups</button><button data-page="discover">Discover</button><button data-page="create">Create +</button><button data-page="profile">Profile</button><button data-page="about">About</button><button data-page="settings">Settings</button>
@@ -210,7 +229,7 @@ body:has(#home.active) .hero,body:has(#home.active) .nav{display:none}
 <section id="settings" class="section"><div class="panel"><h2>Your experience.</h2><div class="settings"><div class="setting"><div><b>Low Power Mode</b><div class="status">Reduce decorative motion</div></div><button id="lowPower">Off</button></div><div class="setting"><div><b>Appearance</b><div class="status">Switch between dark and light theme</div></div><button id="themeToggle">Dark</button></div><div class="setting"><div><b>Sleep screen</b><div class="status">Dim this page until you wake it</div></div><button id="sleepToggle">Sleep</button></div><div class="setting"><div><b>Add to Home Screen</b><div class="status">Install G.M LITE when your browser supports it</div></div><button id="installBtn" hidden>Install</button></div><div class="setting"><div><b>About G.M LITE</b><div class="status">App information, founders and what G.M LITE offers</div></div><button data-page="about" aria-label="About G.M LITE">Open ›</button></div></div><p class="notice">These preferences are local to this page. Installation availability depends on your browser and hosting setup.</p></div></section>
 <div class="footer">G.M LITE · GOODY & Micky · Entertainment · Friends · Creativity</div>
 </main>
-<nav class="bottom" aria-label="Quick navigation"><button class="active" data-page="home"><b>⌂</b>Home</button><button data-page="friends"><b>♡</b>Friends</button><button data-page="create"><b>＋</b>Create</button><button data-page="inbox"><b>▣</b>Inbox</button><button data-page="profile"><b>◉</b>Profile</button></nav>
+<nav class="bottom" aria-label="Quick navigation"><button class="active" data-page="home"><b>⌂</b><span>Home</span></button><button data-page="discover"><b>⌕</b><span>Discover</span></button><button class="create-nav" data-page="create" aria-label="Create"><b>＋</b></button><button data-page="activity"><b>♡</b><span>Activity</span></button><button data-page="settings"><b>⚙</b><span>Settings</span></button></nav>
 <aside id="updateBanner" class="update-banner hidden" role="status" aria-live="polite"><div class="eyebrow">G.M LITE · NEW VERSION</div><h3>Update available</h3><p id="updateSummary">A newer version of G.M LITE is ready.</p><p><b>What’s new:</b> Community feed improvements, creator posts and saved media previews.</p><div class="update-actions"><button id="applyUpdate" class="cta">Update now</button><button id="laterUpdate" class="update-later">Later</button></div></aside>
 <div id="gmBrandMenu" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gmBrandTitle"><div class="modal-card gm-brand-card"><div class="gm-brand-card-head"><div class="gm-brand-circle gm-brand-large">G.M</div><div><div class="eyebrow">WELCOME TO</div><h2 id="gmBrandTitle">G.M LITE</h2><p class="status">Create · Watch · Connect</p></div><button class="round-btn" id="gmMenuClose" aria-label="Close">×</button></div><p class="muted">A social entertainment and creator community founded by GOODY and Micky.</p><div class="gm-brand-links"><button id="gmAboutApp">About G.M LITE <span>›</span></button><button id="gmAboutFounders">About the Founders <span>›</span></button></div><div class="gm-founder-mini"><b>Adesuyi Goodness</b><span>Co-founder · Co-CEO · GOODY</span><b>Adesuyi Mercy</b><span>Co-founder · Co-CEO · Micky</span></div><p class="status">Founded 25 December 2026</p></div></div><div id="loginModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle"><div class="modal-card"><div class="row"><h2 id="loginTitle">Welcome to G.M LITE</h2><button class="round-btn" id="loginClose" aria-label="Close sign-in">×</button></div><p class="muted">Sign in to your G.M LITE account to connect with friends, create and join the community.</p><button class="cta" id="workosSignIn">Log in · Email or Google</button><button id="workosSignUp">Create your G.M LITE account</button><p id="workosAuthStatus" class="notice" role="status" aria-live="polite">Secure sign-in is loading…</p><p class="status">Your sign-in opens securely on WorkOS. Available methods are controlled by G.M LITE account settings.</p></div></div>
 <div id="searchModal" class="modal-backdrop hidden"><div class="modal-card"><div class="row"><h2>Search G.M LITE</h2><button class="round-btn" id="searchClose">×</button></div><input id="globalSearch" class="search" placeholder="Search videos, people, groups, topics…"><div id="searchResults" class="muted">Type to search available preview content.</div></div></div>
