@@ -12,3 +12,5 @@
 .auth-continue{border:1px solid rgba(184,211,255,.2);background:rgba(255,255,255,.055);color:#e4edff;font:600 12px 'DM Sans';cursor:pointer}
 .auth-status{font-size:10px;line-height:1.5}
 .auth-terms{display:block;margin-top:14px}
+
+.feed-card.live-feed-card{background:#05070d;--scene:none}.feed-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#05070d;z-index:0}.live-feed-card .scene-shade{z-index:1}.live-feed-card .creator-meta,.live-feed-card .feed-actions{z-index:2}
