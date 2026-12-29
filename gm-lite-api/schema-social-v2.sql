@@ -109,9 +109,9 @@ CREATE TABLE IF NOT EXISTS gm_verification_requests (
   reviewer_id TEXT,
   reviewer_note TEXT NOT NULL DEFAULT '' CHECK (char_length(reviewer_note) <= 1000),
   reviewed_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (user_id, status) DEFERRABLE INITIALLY IMMEDIATE
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS gm_verification_one_pending_idx ON gm_verification_requests (user_id) WHERE status='pending';
 CREATE INDEX IF NOT EXISTS gm_verification_queue_idx ON gm_verification_requests (status, created_at ASC);
 
 COMMIT;
