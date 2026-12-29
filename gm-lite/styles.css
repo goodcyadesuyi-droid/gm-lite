@@ -16,3 +16,20 @@
 .feed-card.live-feed-card{background:#05070d;--scene:none}.feed-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#05070d;z-index:0}.live-feed-card .scene-shade{z-index:1}.live-feed-card .creator-meta,.live-feed-card .feed-actions{z-index:2}
 
 .empty-feed{display:grid;place-items:center;background:#070b16}.feed-empty{max-width:330px;padding:28px;text-align:center}.feed-empty h2{font:600 22px 'Space Grotesk'}.feed-empty p,.settings-note p{font-size:12px;line-height:1.6;color:var(--muted)}.feed-empty .primary-btn{margin-top:14px}.tips-pop{position:fixed;z-index:210;left:14px;right:14px;bottom:calc(100px + env(safe-area-inset-bottom));padding:16px 42px 15px 16px;border:1px solid rgba(117,225,255,.3);border-radius:18px;background:rgba(17,25,47,.97);box-shadow:0 15px 45px #0008;opacity:0;transform:translateY(12px);pointer-events:none;transition:.25s}.tips-pop.show{opacity:1;transform:none;pointer-events:auto}.tips-pop b{font-size:12px;color:#9deeff}.tips-pop p{font-size:11px;line-height:1.5;margin:7px 0 0;color:#e2e8f6}.tips-pop button{position:absolute;right:10px;top:8px;border:0;background:none;color:white;font-size:22px}.settings-note{padding:17px;margin-top:16px;border-radius:18px}.settings-note b{font-size:13px}
+
+/* Feed discovery polish: clear modes, responsive creator controls and real-content states. */
+.feed-tabs{gap:0;padding:6px;border:1px solid rgba(136,210,255,.24);background:rgba(8,14,32,.72);box-shadow:0 12px 38px rgba(0,0,0,.34),0 0 24px rgba(70,139,255,.10)}
+.feed-tab{position:relative;padding:9px 13px;border-radius:22px;font-size:12px;letter-spacing:.1px;transition:background .2s,color .2s,box-shadow .2s}
+.feed-tab.active{color:#fff;background:linear-gradient(120deg,rgba(67,193,255,.25),rgba(112,102,255,.26));box-shadow:inset 0 0 0 1px rgba(139,224,255,.24),0 0 20px rgba(73,162,255,.16);text-shadow:0 0 12px rgba(111,227,255,.7)}
+.feed-tab[data-feed="trending"].active{background:linear-gradient(120deg,rgba(255,91,143,.28),rgba(159,93,255,.28));box-shadow:inset 0 0 0 1px rgba(255,164,204,.25),0 0 20px rgba(255,92,155,.16)}
+.feed-tabs .tab-divider{margin:0 2px;opacity:.45}
+.feed[data-mode="trending"] .feed-card:before{content:"✦ TRENDING";position:absolute;z-index:3;top:calc(145px + env(safe-area-inset-top));left:17px;padding:7px 11px;border-radius:20px;background:rgba(255,70,128,.2);border:1px solid rgba(255,147,190,.4);backdrop-filter:blur(15px);font-size:9px;font-weight:800;letter-spacing:1px;color:#ffd7e5}
+.follow-btn.following{background:rgba(82,223,255,.22);border-color:rgba(105,229,255,.55);color:#b8f5ff}
+.feed-empty{animation:feedArrive .4s ease both}
+.empty-orb{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 18px;border-radius:22px;background:linear-gradient(140deg,rgba(77,221,255,.2),rgba(115,100,255,.23));border:1px solid rgba(121,219,255,.3);box-shadow:0 0 35px rgba(68,155,255,.15);font-size:26px}
+.gpt-create{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;margin:0 0 14px;border-radius:17px}
+.gpt-create>div{display:grid;grid-template-columns:30px 1fr;align-items:center;column-gap:8px}
+.gpt-create .gpt-spark{grid-row:span 2;display:grid;place-items:center;width:29px;height:29px;border-radius:10px;background:linear-gradient(140deg,rgba(83,225,255,.3),rgba(119,103,255,.35));color:#c4f7ff}
+.gpt-create b{font-size:11px}.gpt-create small{font-size:9px;color:var(--muted);margin-top:3px}
+.gpt-create button{border:1px solid rgba(108,224,255,.36);border-radius:20px;padding:8px 11px;background:rgba(80,165,255,.14);font-size:10px;font-weight:800;white-space:nowrap}
+@keyframes feedArrive{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
