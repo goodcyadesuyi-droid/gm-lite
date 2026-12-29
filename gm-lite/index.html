@@ -246,7 +246,7 @@ body:has(#home.active) .hero,body:has(#home.active) .nav{display:none}
 <div class="panel"><div class="row"><h2>Status</h2><button id="postStatus">＋ Post status</button></div><textarea id="statusText" placeholder="What's happening? Share a text status…"></textarea><div id="statusList"></div></div>
 </section>
 <section id="inbox" class="section"><div class="panel"><h2>Inbox</h2><p class="muted">Your conversations and message requests will appear here.</p><div class="friend-row"><div class="avatar">G</div><div style="flex:1"><b>GOODY</b><div class="status">Open your conversation</div></div><button data-chat="GOODY">Message</button></div><div class="friend-row"><div class="avatar">M</div><div style="flex:1"><b>Micky</b><div class="status">Open your conversation</div></div><button data-chat="Micky">Message</button></div><p class="notice">Online private messaging still needs the account and messaging database connection. These links open the existing on-device chat preview.</p></div></section>
-<section id="profile" class="section"><div class="panel"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:25px" id="profileAvatar">?</div><div style="flex:1"><h2 id="profileName">Your profile</h2><p class="muted" id="profileEmail">Log in to set up your profile.</p></div><button id="profileLogin">Log in</button></div><p class="muted">Your profile, posts, friends and creator identity.</p><button data-go="settings">Profile settings</button></div></section>
+<section id="profile" class="section"><div class="panel"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:25px" id="profileAvatar">?</div><div style="flex:1"><h2 id="profileName">Your profile</h2><p class="muted" id="profileEmail">Log in to set up your profile.</p></div><button id="profileLogin">Log in</button><button id="profileLogout" hidden>Sign out</button></div><p class="muted">Your profile, posts, friends and creator identity.</p><button data-go="settings">Profile settings</button></div></section>
 <section id="live" class="section">
 <div class="live-room">
 <button class="live-close" id="leaveLive" aria-label="Close live room">×</button>
@@ -454,20 +454,61 @@ async function api(path,opts={}){
  if(!response.ok)throw new Error(data.error||('Request failed ('+response.status+')'));
  return data;
 }
+function renderGuestProfile(){
+ $('profileName').textContent='Guest';
+ $('profileEmail').textContent='Sign in to load your real G.M LITE account.';
+ $('profileAvatar').textContent='G';
+ $('loginOpen').textContent='Log in';
+ $('profileLogin').hidden=false;
+ $('profileLogout').hidden=true;
+}
 function renderProfileFromAuth(user){
- if(!user)return;
+ if(!user)return renderGuestProfile();
  const name=[user.firstName,user.lastName].filter(Boolean).join(' ')||user.email||'G.M LITE Member';
- $('profileName').textContent=name;$('profileEmail').textContent=user.email||'Signed in with WorkOS';
- $('profileAvatar').textContent=name.slice(0,1).toUpperCase();$('loginOpen').textContent='Profile';
+ $('profileName').textContent=name;
+ $('profileEmail').textContent=(user.email||'Signed in with WorkOS')+(user.emailVerified?' · Email verified':' · Email not yet verified');
+ $('profileAvatar').textContent=name.slice(0,1).toUpperCase();
+ $('loginOpen').textContent='Account';
+ $('profileLogin').hidden=true;
+ $('profileLogout').hidden=false;
  $('liveHostName').textContent=name;
 }
 async function refreshAuth(){
- try{const a=await getAuth();const user=a.getUser();if(user)renderProfileFromAuth(user);return user}catch{return null}
+ try{
+  const a=await getAuth();
+  const user=a.getUser();
+  renderProfileFromAuth(user);
+  return user;
+ }catch(error){
+  console.warn('G.M LITE session restore:',error);
+  renderGuestProfile();
+  return null;
+ }
+}
+async function signOutOfGMLite(){
+ try{
+  const a=await getAuth();
+  a.signOut({returnTo:location.origin+'/'});
+ }catch(error){
+  console.error('G.M LITE sign-out failed:',error);
+  setAuthStatus(error.message||'Could not sign out. Please try again.');
+  $('loginModal')?.classList.remove('hidden');
+ }
 }
 $('workosSignIn')?.addEventListener('click',()=>startWorkOSFlow('signIn'));
 $('workosSignUp')?.addEventListener('click',()=>startWorkOSFlow('signUp'));
+$('profileLogout')?.addEventListener('click',signOutOfGMLite);
 await loadWorkOSConfig();
-await refreshAuth();
+const restoredUser=await refreshAuth();
+if(location.pathname.replace(/\\/+$/, '')==='/login'){
+ if(restoredUser){location.replace('/');}
+ else{
+  $('loginModal')?.classList.remove('hidden');
+  await startWorkOSFlow('signIn');
+ }
+}
+window.addEventListener('focus',()=>{refreshAuth()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshAuth()});
 async function loadLiveRooms(){
  const root=$('liveDirectory');if(!root)return;
  try{const {rooms=[]}=await api('/rooms',{auth:false});root.innerHTML='';
