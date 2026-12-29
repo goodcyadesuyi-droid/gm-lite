@@ -9,5 +9,5 @@ const scripts=[...html.matchAll(/<script(?:\\s+type=["']module["'])?>([\\s\\S]*?
 const external=[...html.matchAll(/<script\\s+type=["']module["']\\s+src=["']([^"']+)["']/gi)].map(m=>m[1]);
 for(const src of external){if(src.startsWith('http:')||src.startsWith('https:'))continue;scripts.push({name:src,content:readFileSync(join(root,src.replace(/^\\.\\//,'')),'utf8')});}
 if(!scripts.length)throw new Error('No JavaScript found to validate.');
-for(const script of scripts){const file=join(root,script.name);const result=spawnSync(process.execPath,['--check',file],{input:script.content,encoding:'utf8'});if(result.status!==0)throw new Error(result.stderr||('Syntax check failed: '+script.name));}
+for(const script of scripts){const file=join(root,script.name);const result=spawnSync(process.execPath,['--check'],{input:script.content,encoding:'utf8'});if(result.status!==0)throw new Error(result.stderr||('Syntax check failed: '+script.name));}
 console.log('G.M LITE HTML shell and '+scripts.length+' JavaScript file(s) checked.');
