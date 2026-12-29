@@ -281,7 +281,7 @@ document.querySelectorAll('[data-home-tab]').forEach(btn=>btn.addEventListener('
  document.querySelectorAll('[data-home-tab]').forEach(x=>x.classList.toggle('active',x===btn));
  renderImmersiveFeed(btn.dataset.homeTab);
 }));
-document.getElementById('feedRefresh')?.addEventListener('click',()=>renderImmersiveFeed(document.querySelector('[data-home-tab].active')?.dataset.homeTab||'for-you'));
+document.getElementById('feedRefresh')&&(document.getElementById('feedRefresh').onclick=()=>renderImmersiveFeed(document.querySelector('[data-home-tab].active')?.dataset.homeTab||'for-you'));
 document.getElementById('publishLocal')?.addEventListener('click',()=>setTimeout(()=>renderImmersiveFeed('for-you'),0));
 renderImmersiveFeed();
 
