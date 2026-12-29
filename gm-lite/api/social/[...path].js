@@ -35,11 +35,78 @@ async function ensureUser(db, user) {
 }
 
 export default asyncRoute(async (req, res) => {
-  const user = await requireUser(req);
-  const db = getDb();
-  await ensureUser(db, user);
   const path = new URL(req.url, 'https://gm-lite.invalid').pathname
-    .replace(/\\/+$/, '').split('/').filter(Boolean).slice(2);
+    .replace(/\/+$/, '').split('/').filter(Boolean).slice(2);
+  const db = getDb();
+
+  // Following is private to the signed-in member; Trending and For You remain public.
+  if (path.length === 1 && path[0] === 'feed' && req.method === 'GET' && req.query?.feed === 'following') {
+    const member = await requireUser(req);
+    await ensureUser(db, member);
+    const cursor = req.query?.before ? new Date(req.query.before) : null;
+    if (cursor && Number.isNaN(cursor.getTime())) return send(res, 400, { error: 'Invalid feed cursor.' });
+    const limit = Math.min(Math.max(Number.parseInt(req.query?.limit || '10', 10) || 10, 1), 20);
+    const result = await db.query(
+      `SELECT v.id,v.creator_id,v.caption,v.playback_key,v.thumbnail_key,v.mime_type,v.duration_ms,v.published_at,
+        p.username,p.display_name,p.avatar_key,
+        (SELECT COUNT(*)::int FROM video_likes l WHERE l.video_id=v.id) AS likes,
+        EXISTS(SELECT 1 FROM video_likes mine WHERE mine.video_id=v.id AND mine.user_id=$1) AS liked,
+        true AS followed
+       FROM videos v JOIN profiles p ON p.user_id=v.creator_id
+       JOIN follows f ON f.followed_id=v.creator_id AND f.follower_id=$1
+       WHERE v.status='published' AND v.visibility='public'
+         AND ($2::timestamptz IS NULL OR v.published_at < $2)
+       ORDER BY v.published_at DESC NULLS LAST,v.created_at DESC
+       LIMIT $3`,
+      [member.id, cursor ? cursor.toISOString() : null, limit]
+    );
+    const nextCursor = result.rows.length ? result.rows[result.rows.length - 1].published_at : null;
+    return send(res, 200, { videos: result.rows, nextCursor, hasMore: result.rows.length === limit });
+  }
+
+  // Trending ranks real public posts by recent likes and comments; no seeded/sample content.
+  if (path.length === 1 && path[0] === 'feed' && req.method === 'GET' && req.query?.feed === 'trending') {
+    const limit = Math.min(Math.max(Number.parseInt(req.query?.limit || '10', 10) || 10, 1), 20);
+    const result = await db.query(
+      `SELECT v.id,v.creator_id,v.caption,v.playback_key,v.thumbnail_key,v.mime_type,v.duration_ms,v.published_at,
+        p.username,p.display_name,p.avatar_key,
+        (SELECT COUNT(*)::int FROM video_likes l WHERE l.video_id=v.id) AS likes,
+        false AS liked,false AS followed,
+        ((SELECT COUNT(*) FROM video_likes l WHERE l.video_id=v.id) * 3 +
+         (SELECT COUNT(*) FROM comments c WHERE c.video_id=v.id AND c.status='visible') * 2) AS trend_score
+       FROM videos v JOIN profiles p ON p.user_id=v.creator_id
+       WHERE v.status='published' AND v.visibility='public'
+         AND v.published_at >= NOW() - INTERVAL '7 days'
+       ORDER BY trend_score DESC,v.published_at DESC NULLS LAST
+       LIMIT $1`,
+      [limit]
+    );
+    return send(res, 200, { videos: result.rows, nextCursor: null, hasMore: false });
+  }
+
+  // The For You feed is public: guests can read public posts without a WorkOS session.
+  if (path.length === 1 && path[0] === 'feed' && req.method === 'GET') {
+    const cursor = req.query?.before ? new Date(req.query.before) : null;
+    if (cursor && Number.isNaN(cursor.getTime())) return send(res, 400, { error: 'Invalid feed cursor.' });
+    const limit = Math.min(Math.max(Number.parseInt(req.query?.limit || '10', 10) || 10, 1), 20);
+    const result = await db.query(
+      `SELECT v.id,v.creator_id,v.caption,v.playback_key,v.thumbnail_key,v.mime_type,v.duration_ms,v.published_at,
+        p.username,p.display_name,p.avatar_key,
+        (SELECT COUNT(*)::int FROM video_likes l WHERE l.video_id=v.id) AS likes,
+        false AS liked,false AS followed
+       FROM videos v JOIN profiles p ON p.user_id=v.creator_id
+       WHERE v.status='published' AND v.visibility='public'
+         AND ($1::timestamptz IS NULL OR v.published_at < $1)
+       ORDER BY v.published_at DESC NULLS LAST,v.created_at DESC
+       LIMIT $2`,
+      [cursor ? cursor.toISOString() : null, limit]
+    );
+    const nextCursor = result.rows.length ? result.rows[result.rows.length - 1].published_at : null;
+    return send(res, 200, { videos: result.rows, nextCursor, hasMore: result.rows.length === limit });
+  }
+
+  const user = await requireUser(req);
+  await ensureUser(db, user);
 
   if (path.length === 1 && path[0] === 'me' && req.method === 'GET') {
     const result = await db.query(

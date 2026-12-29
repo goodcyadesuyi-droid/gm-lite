@@ -1,13 +1,14 @@
 {
   "id": "./",
-  "name": "G.M LITE",
+  "name": "G.M LITE — Create Connect Shine",
   "short_name": "G.M LITE",
-  "description": "G.M LITE by GOODY and Micky — enjoy. Stay ready and be live.",
+  "description": "Create boldly. Discover endlessly. Connect with your community.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#070a18",
-  "theme_color": "#070a18",
+  "orientation": "portrait",
+  "background_color": "#080b16",
+  "theme_color": "#080b16",
   "icons": [
     {
       "src": "./icon.svg",

@@ -1,4 +1,5 @@
 import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
+import { randomUUID } from 'node:crypto';
 import { cleanText, getDb, liveKitHost, liveKitReady, requireUser, safeRoom } from '../../lib/live.js';
 
 let roomService;
@@ -80,11 +81,13 @@ export default asyncRoute(async (req, res) => {
   }
 
   if (req.method === 'POST' && parts[0] === 'token') {
-    const user = await requireUser(req);
-    const roomName = safeRoom(req.body?.roomName);
     const role = req.body?.role === 'host' ? 'host' : 'viewer';
+    // Public broadcasts can be watched as a guest. Only hosts need an account.
+    const user = role === 'host' ? await requireUser(req) : null;
+    const identity = user?.id || `guest_${randomUUID()}`;
+    const roomName = safeRoom(req.body?.roomName);
     if (!roomName) return send(res, 400, { error: 'A valid room name is required.' });
-    const displayName = cleanText(req.body?.displayName || user.name, 48) || 'G.M LITE Member';
+    const displayName = cleanText(req.body?.displayName || user?.name || 'Guest viewer', 48) || 'Guest viewer';
     if (!liveKitReady()) throw new Error('LIVEKIT_NOT_CONFIGURED');
     const database = db();
     if (role === 'host') {
@@ -102,12 +105,12 @@ export default asyncRoute(async (req, res) => {
       if (!exists.rowCount) return send(res, 404, { error: 'This live room is no longer available.' });
     }
     const token = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, {
-      identity: user.id,
+      identity,
       name: displayName,
       ttl: '2h'
     });
-    token.addGrant({ roomJoin: true, room: roomName, canPublish: role === 'host', canSubscribe: true, canPublishData: true });
-    return send(res, 200, { serverUrl: process.env.LIVEKIT_URL, token: await token.toJwt(), roomName, identity: user.id, role });
+    token.addGrant({ roomJoin: true, room: roomName, canPublish: role === 'host', canSubscribe: true, canPublishData: role === 'host' });
+    return send(res, 200, { serverUrl: process.env.LIVEKIT_URL, token: await token.toJwt(), roomName, identity, role });
   }
 
   if (req.method === 'POST' && parts[0] === 'end') {

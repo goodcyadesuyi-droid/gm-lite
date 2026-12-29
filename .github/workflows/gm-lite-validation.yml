@@ -1,0 +1,30 @@
+name: G.M LITE validation
+
+on:
+  push:
+    branches:
+      - rebuild/gm-lite-liquid-glass
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "gm-lite/**"
+      - ".github/workflows/gm-lite-validation.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gm-lite
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Validate application and API syntax
+        run: npm run check:api
