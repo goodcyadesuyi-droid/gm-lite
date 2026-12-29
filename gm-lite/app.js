@@ -1,6 +1,8 @@
 const $=id=>document.getElementById(id);let authkit=null,workosClientId='',currentUser=null,toastTimer;
 const authKitUrl='https://esm.sh/@workos-inc/authkit-js@0.20.4';
-function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400)}\nfunction requireAccount(action='use this feature'){if(currentUser)return true;$('authStatus').textContent='Sign in or create a free account to '+action+'. You can keep watching videos without an account.';$('authGate').classList.remove('hidden');return false}\nfunction openCreate(){if(!requireAccount('create and publish videos'))return;openModal('createModal')}
+function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400)}
+function requireAccount(action='use this feature'){if(currentUser)return true;$('authStatus').textContent='Sign in or create a free account to '+action+'. You can keep watching videos without an account.';$('authGate').classList.remove('hidden');return false}
+function openCreate(){if(!requireAccount('create and publish videos'))return;openModal('createModal')}
 function openModal(id){$(id).classList.add('open')}function closeModal(id){$(id).classList.remove('open')}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModal(b.dataset.close)));
 document.querySelectorAll('.modal-backdrop').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open')}));
