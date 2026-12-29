@@ -168,6 +168,39 @@ body:has(#home.active) .hero,body:has(#home.active) .nav{display:none}
  .bottom{left:50%;right:auto;transform:translateX(-50%);width:min(560px,80vw);border:1px solid #ffffff20;border-radius:18px 18px 0 0}
 }
 
+
+/* G.M LITE creator camera — full-screen mobile capture workspace */
+#home.section.active{width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}
+.creator-camera{position:relative;width:100%;height:min(82dvh,900px);min-height:590px;overflow:hidden;background:#090a0d;border-radius:22px;isolation:isolate}
+.creator-camera video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#171717;transform:scaleX(1)}
+.camera-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0006,transparent 24%,transparent 58%,#0009);z-index:1}
+.camera-top,.camera-tools,.camera-bottom{position:absolute;z-index:2;color:#fff}
+.camera-top{top:16px;left:14px;right:14px;display:flex;align-items:center;justify-content:space-between}
+.camera-top button,.camera-tools button,.camera-actions button{border:0;background:transparent;color:#fff;text-shadow:0 2px 5px #000;padding:8px}
+.camera-top #soundPicker{border-radius:28px;background:#171717aa;padding:12px 22px}
+.camera-top small,.camera-tools small,.camera-actions small{display:block;font-size:11px;font-weight:500}
+.camera-tools{right:8px;top:85px;display:grid;gap:8px}
+.camera-tools button{min-width:60px;font-size:23px;display:grid;justify-items:center}
+.camera-bottom{left:0;right:0;bottom:0;padding:12px 14px calc(14px + env(safe-area-inset-bottom))}
+.camera-modes{display:flex;justify-content:center;gap:24px;margin-bottom:18px}
+.camera-modes button{background:transparent;border:0;color:#fff;padding:8px 12px}
+.camera-modes button.selected{background:#fff;color:#111;border-radius:24px}
+.camera-actions{display:flex;align-items:center;justify-content:space-around}
+.camera-actions button:not(.shutter){min-width:72px;font-size:27px}
+.camera-actions .shutter{width:82px;height:82px;border:5px double #fff;background:#ffffff;color:#111;border-radius:50%;padding:0}
+.camera-actions .shutter.recording{background:#f23d5e;border-color:#fff}
+.camera-caption{display:flex;gap:8px;margin-top:14px}
+.camera-caption input{flex:1;min-width:0;border:1px solid #ffffff55;border-radius:12px;background:#1119;color:#fff;padding:12px}
+.camera-caption .cta{border-radius:12px}
+.camera-message{position:absolute;z-index:3;left:12px;right:88px;top:50%;transform:translateY(-50%);text-align:center;color:#fff;background:#10131acc;padding:14px;border-radius:14px;font-size:13px;pointer-events:none}
+.creator-edit-panel{display:grid;gap:10px;margin:14px 0 28px}
+.creator-edit-panel h3{margin:6px 0}
+#creatorPreview.filter-warm{filter:sepia(.22) saturate(1.25)}
+#creatorPreview.filter-cool{filter:hue-rotate(12deg) saturate(1.18)}
+#creatorPreview.beautified{filter:brightness(1.12) saturate(1.12) contrast(.96)}
+.camera-message.hidden{display:none}
+@media(max-width:680px){.creator-camera{width:100vw;height:calc(100dvh - 66px);min-height:560px;margin-left:calc(50% - 50vw);border-radius:0}.creator-edit-panel{padding:0 2px}.camera-tools{right:5px;top:80px}.camera-bottom{padding-bottom:calc(18px + env(safe-area-inset-bottom))}}
+
 </style>
 </head>
 <body><div id="loadingScreen" aria-label="Loading G.M LITE"><div class="loading-dots"><i></i><i></i></div></div><main class="app">
@@ -193,7 +226,21 @@ body:has(#home.active) .hero,body:has(#home.active) .nav{display:none}
 <section id="discover" class="section"><div class="panel"><h2>Find your corner.</h2><input id="searchInput" class="search" placeholder="Search creators, edits or topics…" aria-label="Search creators, edits or topics"><div class="grid" id="discoverGrid"><div class="tile" data-search="anime amv motion transitions"><b>Anime edits</b><small>AMVs · motion · transitions</small></div><div class="tile" data-search="sports football basketball hype"><b>Sports edits</b><small>Football · basketball · hype</small></div><div class="tile" data-search="movie cinematic storytelling"><b>Movie edits</b><small>Cinematic · storytelling</small></div><div class="tile" data-search="graphic design typography visual"><b>Visual design</b><small>Typography · colour · identity</small></div></div></div><div class="panel"><h2>Discover creators</h2><p class="muted">Creator profiles and search results will load from the community database when that service is connected. This front-end preview does not yet have a live creator directory.</p><span class="status">Creator directory requires backend connection</span></div></section>
 <section id="edits" class="section"><div class="panel"><div class="eyebrow">SELECTED CREATIVE WORK</div><h2>Edits that carry a feeling.</h2><p class="muted">A home for video edits, visual experiments and the ideas behind them.</p><div class="grid"><div class="tile"><b>Video editing</b><small>Timing, transitions, sound and rhythm</small></div><div class="tile"><b>Short-form entertainment</b><small>Fast-moving ideas for online audiences</small></div><div class="tile"><b>Internet culture</b><small>Memes and livestream moments</small></div><div class="tile"><b>Visual design</b><small>Typography, colour and graphic identity</small></div></div></div><div class="panel"><h2>From raw moment to final cut.</h2><ol class="muted"><li>Find the moment worth building around.</li><li>Shape the rhythm and trim the unnecessary.</li><li>Build the feel with sound, colour and transitions.</li><li>Share the story so the idea comes through.</li></ol></div></section>
 <section id="activity" class="section"><div class="panel"><h2>What I'm about creatively.</h2><p class="muted">Creator activity themes from the BMNNG portfolio.</p><div class="creator"><div class="avatar">✂</div><div><b>Video editing</b><div class="status">Timing, transitions, sound and visual rhythm</div></div></div><div class="creator"><div class="avatar">◉</div><div><b>Short-form entertainment</b><div class="status">Fast-moving ideas shaped for online audiences</div></div></div><div class="creator"><div class="avatar">✳</div><div><b>Memes & livestream moments</b><div class="status">Context and humour in internet culture</div></div></div><div class="creator"><div class="avatar">▧</div><div><b>Graphic design & identity</b><div class="status">Visual choices that give a project its own feel</div></div></div><p class="notice">This is a static creator-interest profile, not a live broadcast or real-time status feed.</p></div></section>
-<section id="create" class="section"><div class="panel"><h2>Have an edit worth sharing?</h2><p class="muted">Create a post, preview it and save it to your on-device G.M LITE community feed. Cloud publishing will be enabled when secure accounts and media storage are connected.</p><div class="formgrid"><input id="postTitle" class="search" placeholder="Post title"><textarea id="postCaption" placeholder="Write a caption, add hashtags or describe your edit…"></textarea><input id="mediaFile" type="file" accept="image/*,video/*" class="search"><div class="row"><button class="cta" id="publishLocal">Share to my preview feed</button><button id="saveDraft">Save draft</button></div><p id="draftStatus" class="status" aria-live="polite">Drafts stay on this device in this preview.</p></div></div></section>
+<section id="create" class="section">
+<div class="creator-camera" id="creatorCamera">
+ <video id="creatorPreview" autoplay muted playsinline></video><div class="camera-shade"></div>
+ <div class="camera-top"><button id="cameraExit" aria-label="Close camera">×</button><button id="soundPicker">♫ Sounds</button><button id="cameraFlip">↻<small>Flip</small></button></div>
+ <div class="camera-tools"><button id="cameraFlash">✦<small>Flash off</small></button><button id="cameraTimer">◷<small>Timer off</small></button><button id="cameraSpeed">1×<small>Speed</small></button><button id="cameraFilter">◉<small>Filters</small></button><button id="cameraBeauty">✧<small>Beautify off</small></button></div>
+ <div class="camera-bottom">
+  <div class="camera-modes"><button class="selected" data-capture-mode="video">15s</button><button data-capture-mode="long">60s</button><button data-capture-mode="photo">Photo</button></div>
+  <div class="camera-actions"><button id="cameraEffects">☺<small>Effects</small></button><button class="shutter" id="cameraShutter" aria-label="Record or capture"></button><button id="cameraUpload">▧<small>Upload</small></button></div>
+  <div class="camera-caption"><input id="creatorCaption" placeholder="Add a caption…"><button id="creatorNext" class="cta">Next</button></div>
+ </div>
+ <div id="cameraMessage" class="camera-message" role="status">Allow camera access to start creating. You can also upload a video or photo.</div>
+</div>
+<div class="creator-edit-panel"><h3>Prepare your post</h3><input id="postTitle" class="search" placeholder="Post title"><textarea id="postCaption" placeholder="Write a caption…"></textarea><input id="mediaFile" type="file" accept="image/*,video/*" class="search"><div class="row"><button class="cta" id="publishLocal">Publish to preview feed</button><button id="saveDraft">Save draft</button></div><p id="draftStatus" class="status" aria-live="polite">Your media is previewed on this device until cloud publishing is connected.</p></div>
+<input id="creatorUploadInput" type="file" accept="image/*,video/*" hidden><input id="creatorSoundInput" type="file" accept="audio/*" hidden><audio id="creatorSoundPreview" hidden controls></audio>
+</section>
 <section id="about" class="section"><div class="panel"><div class="gm-brand-card-head"><div class="gm-brand-circle gm-brand-large">G.M</div><div><div class="eyebrow">APP INFORMATION</div><h2>About G.M LITE</h2><p class="status">Create · Watch · Connect</p></div></div><p class="muted">G.M LITE is a social entertainment and creator community. It is designed to help people discover videos, share moments, create content, connect with friends and take part in creator communities.</p><h3>What you can do on G.M LITE</h3><div class="gm-brand-links"><div class="gm-founder-mini"><b>Home & For You</b><span>Discover video content and creator posts.</span><b>Friends & Inbox</b><span>Connect with people and continue conversations.</span><b>Create</b><span>Share photos, videos, captions and creative posts.</span><b>LIVE</b><span>Open the LIVE area for broadcasts and live community features. Availability depends on the streaming service setup.</span><b>Discover & Groups</b><span>Explore creators, topics and community content.</span><b>Profile & Settings</b><span>Manage your profile and app preferences.</span></div></div><div class="eyebrow">THE PEOPLE BEHIND G.M LITE</div><h3>GOODY & Micky</h3><p class="muted">G.M LITE was founded by Adesuyi Goodness and Adesuyi Mercy, known together as GOODY and Micky. Their vision is to create a home for entertainment, creativity, friendship and community.</p><div class="grid"><div class="tile"><b>Adesuyi Goodness</b><small>Co-founder · Co-CEO · GOODY</small></div><div class="tile"><b>Adesuyi Mercy</b><small>Co-founder · Co-CEO · Micky</small></div></div><p class="muted"><b>Founded:</b> 25 December 2026</p><p class="notice">G.M LITE · App information and founder details.</p></div></section>
 <section id="friends" class="section"><div class="panel"><h2>Friends</h2><p class="muted">Connect with people, share updates and start private conversations.</p><div class="row"><input class="search" id="friendSearch" placeholder="Find friends…"><button id="addFriend">＋ Add</button></div><div class="friend-row"><div class="avatar">G</div><div style="flex:1"><b>GOODY</b><div class="status">Founder · Available</div></div><button data-chat="GOODY">Message</button></div><div class="friend-row"><div class="avatar">M</div><div style="flex:1"><b>Micky</b><div class="status">Founder · Available</div></div><button data-chat="Micky">Message</button></div><div class="panel"><h3>Direct messages</h3><div id="dmArea"><p class="muted">Choose a friend to open a private chat page.</p></div></div></div>
 <div class="panel"><div class="row"><h2>Status</h2><button id="postStatus">＋ Post status</button></div><textarea id="statusText" placeholder="What's happening? Share a text status…"></textarea><div id="statusList"></div></div>
@@ -258,7 +305,7 @@ const pageButtons=[...document.querySelectorAll('[data-page]')];
  });
 })();
 
-function showPage(name){document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id===name));pageButtons.forEach(b=>b.classList.toggle('active',b.dataset.page===name));window.scrollTo({top:0,behavior:'smooth'});if(name==='community')renderFeed();}
+function showPage(name){document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id===name));pageButtons.forEach(b=>b.classList.toggle('active',b.dataset.page===name));window.scrollTo({top:0,behavior:'smooth'});if(name==='community')renderFeed();if(name==='create'&&!creatorStream){cameraMessage('Tap the shutter to enable camera and microphone, or choose Upload.');}}
 pageButtons.forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));
 document.querySelectorAll('#feedFilters button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#feedFilters button').forEach(x=>x.classList.remove('active'));b.classList.add('active')}));
@@ -273,6 +320,37 @@ let low=false;document.getElementById('lowPower').onclick=e=>{low=!low;document.
 let light=false;document.getElementById('themeToggle').onclick=e=>{light=!light;document.body.style.background=light?'#edf0f8':'radial-gradient(ellipse at 50% -20%,#28355c 0,transparent 48%),#090b12';document.body.style.color=light?'#111827':'#f6f7fb';e.target.textContent=light?'Light':'Dark'};
 document.getElementById('sleepToggle').onclick=()=>document.getElementById('sleepOverlay').classList.remove('hidden');document.getElementById('wakeBtn').onclick=()=>document.getElementById('sleepOverlay').classList.add('hidden');const personaliseBtn=document.getElementById('personaliseBtn');if(personaliseBtn)personaliseBtn.onclick=()=>showPage('settings');renderFeed();
 
+
+/* Camera capture tools: camera/mic permissions are requested only after user action. */
+let creatorStream=null,creatorRecorder=null,creatorChunks=[],creatorFacing='user',creatorMode='video',creatorTimer=0,creatorFilter=0,creatorBeautify=false,creatorSpeed=1,creatorFlash=false,creatorSoundUrl='';
+const creatorEl=id=>document.getElementById(id);
+function cameraMessage(t){const el=creatorEl('cameraMessage');el.textContent=t;el.classList.remove('hidden')}
+async function startCreatorCamera(){try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera access requires a supported browser and HTTPS.');creatorStream?.getTracks().forEach(t=>t.stop());creatorStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:creatorFacing},audio:true});const v=creatorEl('creatorPreview');v.srcObject=creatorStream;v.classList.remove('hidden');creatorMessageHide();}catch(e){cameraMessage(e.message||'Camera permission was not granted. Use Upload to choose media instead.');}}
+function creatorMessageHide(){creatorEl('cameraMessage').classList.add('hidden')}
+function stopCreatorCamera(){if(creatorRecorder?.state==='recording')creatorRecorder.stop();creatorStream?.getTracks().forEach(t=>t.stop());creatorStream=null;creatorEl('creatorPreview').srcObject=null;cameraMessage('Camera paused. Tap the shutter or enable camera again.')}
+creatorEl('cameraExit').addEventListener('click',()=>{stopCreatorCamera();showPage('home')});
+creatorEl('cameraFlip').addEventListener('click',async()=>{creatorFacing=creatorFacing==='user'?'environment':'user';await startCreatorCamera();creatorEl('creatorPreview').style.transform=creatorFacing==='user'?'scaleX(-1)':'none'});
+creatorEl('cameraFlash').addEventListener('click',async()=>{creatorFlash=!creatorFlash;const track=creatorStream?.getVideoTracks()[0];try{if(track?.getCapabilities?.().torch)await track.applyConstraints({advanced:[{torch:creatorFlash}]});else creatorFlash=false;}catch{creatorFlash=false}creatorEl('cameraFlash').innerHTML=creatorFlash?'✦<small>Flash on</small>':'✦<small>Flash unavailable</small>'});
+creatorEl('cameraTimer').addEventListener('click',()=>{creatorTimer=creatorTimer===0?3:creatorTimer===3?10:0;creatorEl('cameraTimer').innerHTML='◷<small>Timer '+(creatorTimer||'off')+'</small>'});
+creatorEl('cameraSpeed').addEventListener('click',()=>{creatorSpeed=creatorSpeed===1?1.5:creatorSpeed===1.5?2:1;creatorEl('cameraSpeed').innerHTML=creatorSpeed+'×<small>Preview speed</small>';creatorEl('creatorPreview').playbackRate=creatorSpeed});
+creatorEl('cameraFilter').addEventListener('click',()=>{creatorFilter=(creatorFilter+1)%3;const v=creatorEl('creatorPreview');v.classList.remove('filter-warm','filter-cool');if(creatorFilter===1)v.classList.add('filter-warm');if(creatorFilter===2)v.classList.add('filter-cool');cameraMessage(['Filter: Original','Filter: Warm','Filter: Cool'][creatorFilter]);setTimeout(()=>creatorEl('cameraMessage').classList.add('hidden'),1100)});
+creatorEl('cameraBeauty').addEventListener('click',()=>{creatorBeautify=!creatorBeautify;creatorEl('creatorPreview').classList.toggle('beautified',creatorBeautify);creatorEl('cameraBeauty').innerHTML=creatorBeautify?'✧<small>Beautify on</small>':'✧<small>Beautify off</small>'});
+creatorEl('cameraEffects').addEventListener('click',()=>{creatorEl('cameraFilter').click();});
+creatorEl('soundPicker').addEventListener('click',()=>creatorEl('creatorSoundInput').click());
+creatorEl('creatorSoundInput').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;if(creatorSoundUrl)URL.revokeObjectURL(creatorSoundUrl);creatorSoundUrl=URL.createObjectURL(file);const a=creatorEl('creatorSoundPreview');a.src=creatorSoundUrl;a.hidden=false;a.play().catch(()=>{});creatorEl('soundPicker').textContent='♫ '+file.name.slice(0,18)});
+document.querySelectorAll('[data-capture-mode]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-capture-mode]').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');creatorMode=b.dataset.captureMode;creatorEl('cameraShutter').setAttribute('aria-label',creatorMode==='photo'?'Take photo':'Record video')}));
+creatorEl('cameraUpload').addEventListener('click',()=>creatorEl('creatorUploadInput').click());
+creatorEl('creatorUploadInput').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const dt=new DataTransfer();dt.items.add(file);creatorEl('mediaFile').files=dt.files;const url=URL.createObjectURL(file);const v=creatorEl('creatorPreview');if(file.type.startsWith('video/')){stopCreatorCamera();v.srcObject=null;v.src=url;v.controls=true;v.classList.remove('hidden')}else{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').drawImage(img,0,0);cameraMessage('Photo selected. Add a caption and continue.');URL.revokeObjectURL(url)};img.src=url;}cameraMessage(file.name+' selected. Add a caption and continue.')});
+creatorEl('cameraShutter').addEventListener('click',async()=>{if(!creatorStream){await startCreatorCamera();if(!creatorStream)return}
+ const button=creatorEl('cameraShutter');
+ if(creatorMode==='photo'){const v=creatorEl('creatorPreview'),c=document.createElement('canvas');c.width=v.videoWidth||720;c.height=v.videoHeight||1280;c.getContext('2d').drawImage(v,0,0,c.width,c.height);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));const file=new File([blob],'gm-lite-photo.jpg',{type:'image/jpeg'});const dt=new DataTransfer();dt.items.add(file);creatorEl('mediaFile').files=dt.files;cameraMessage('Photo captured. Add a caption and tap Next.');return}
+ if(creatorRecorder?.state==='recording'){creatorRecorder.stop();button.classList.remove('recording');button.textContent='';return}
+ if(!window.MediaRecorder){cameraMessage('Video recording is not supported in this browser. Use Upload instead.');return}
+ const begin=()=>{creatorChunks=[];creatorRecorder=new MediaRecorder(creatorStream);creatorRecorder.ondataavailable=e=>{if(e.data.size)creatorChunks.push(e.data)};creatorRecorder.onstop=()=>{const blob=new Blob(creatorChunks,{type:creatorRecorder.mimeType||'video/webm'});const file=new File([blob],'gm-lite-recording.webm',{type:blob.type});const dt=new DataTransfer();dt.items.add(file);creatorEl('mediaFile').files=dt.files;const url=URL.createObjectURL(blob);const v=creatorEl('creatorPreview');v.srcObject=null;v.src=url;v.controls=true;v.classList.remove('hidden');cameraMessage('Recording ready. Add your caption and tap Next.')};creatorRecorder.start();button.classList.add('recording');button.textContent='■';cameraMessage('Recording… tap the red button to stop.');};
+ if(creatorTimer){const delay=creatorTimer*1000;cameraMessage('Recording starts in '+creatorTimer+' seconds…');setTimeout(begin,delay)}else begin();
+});
+creatorEl('creatorNext').addEventListener('click',()=>{const cap=creatorEl('creatorCaption').value;creatorEl('postCaption').value=cap;creatorEl('postTitle').value='G.M LITE creation';creatorEl('draftStatus').textContent='Review your media and caption, then publish to your preview feed.';creatorEl('postTitle').scrollIntoView({behavior:'smooth',block:'center'})});
+
 function openModal(id){document.getElementById(id).classList.remove('hidden')}function closeModal(id){document.getElementById(id).classList.add('hidden')}
 document.getElementById('gmMenuOpen').onclick=()=>openModal('gmBrandMenu');
 document.getElementById('gmMenuClose').onclick=()=>closeModal('gmBrandMenu');
@@ -281,7 +359,7 @@ document.getElementById('gmAboutFounders').onclick=()=>{closeModal('gmBrandMenu'
 document.getElementById('aboutOpen')?.addEventListener('click',()=>showPage('about'));
 document.getElementById('loginOpen').onclick=()=>openModal('loginModal');document.getElementById('profileLogin').onclick=()=>openModal('loginModal');document.getElementById('loginClose').onclick=()=>closeModal('loginModal');
 document.getElementById('demoLogin')?.remove();
-function renderProfile(){try{const u=JSON.parse(localStorage.getItem('gmLiteProfile')||'null');if(u){document.getElementById('profileName').textContent=u.name;document.getElementById('profileEmail').textContent=u.email;document.getElementById('profileAvatar').textContent=u.name.slice(0,1).toUpperCase();document.getElementById('loginOpen').textContent='Profile'}}catch(e){}}renderProfile();
+function renderProfile(){document.getElementById('profileName').textContent='Guest';document.getElementById('profileEmail').textContent='Sign in to load your real G.M LITE account';document.getElementById('profileAvatar').textContent='G';}renderProfile();
 document.getElementById('searchOpen').onclick=()=>openModal('searchModal');document.getElementById('searchClose').onclick=()=>closeModal('searchModal');
 document.getElementById('globalSearch').oninput=e=>{const q=e.target.value.toLowerCase();const matches=['GOODY','Micky','G.M LITE videos','Creator community','Groups','Live streams','Video editing'].filter(x=>x.toLowerCase().includes(q));document.getElementById('searchResults').textContent=matches.length?matches.join(' · '):'No matching preview results. A full search index will be connected with the backend.'};
 document.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>{const who=b.dataset.chat;document.getElementById('dmArea').innerHTML='<h3>Chat with '+who+'</h3><div class="chat-box" id="chatBox"><div class="bubble">'+who+' joined the conversation.</div></div><div class="row" style="margin-top:10px"><input class="search" id="chatInput" placeholder="Write a message…"><button id="sendChat">Send</button></div>';document.getElementById('sendChat').onclick=()=>{const input=document.getElementById('chatInput');if(!input.value.trim())return;const bubble=document.createElement('div');bubble.className='bubble me';bubble.textContent=input.value;document.getElementById('chatBox').append(bubble);input.value=''}})
@@ -357,7 +435,7 @@ async function loadWorkOSConfig(){
 async function getAuth(){
  const id=clientId();
  if(!id)throw new Error('G.M LITE sign-in is not configured. Please try again shortly.');
- if(!authkit){const {createClient}=await import(authKitUrl);authkit=await createClient(id,{redirectUri:location.origin+location.pathname});}
+ if(!authkit){const {createClient}=await import(authKitUrl);authkit=await createClient(id,{redirectUri:location.origin+'/'});}
  return authkit;
 }
 async function startWorkOSFlow(method){
