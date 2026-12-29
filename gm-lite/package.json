@@ -14,7 +14,7 @@
     "@neondatabase/serverless": "^1.0.2",
     "jose": "^6.1.0",
     "livekit-server-sdk": "^2.9.6",
-    "@workos-inc/authkit-js": "^0.10.0",
+    "@workos-inc/authkit-js": "^0.20.4",
     "livekit-client": "^2.15.6"
   }
 }
