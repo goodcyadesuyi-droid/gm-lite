@@ -44,6 +44,81 @@ $('watchLive').onclick=()=>{loadLiveRooms();$('liveDirectory').scrollIntoView({b
 $('liveStageClose').onclick=()=>leaveLiveStage();
 $('liveStageEnd').onclick=()=>leaveLiveStage(true);
 $('discoverInput').oninput=e=>{if(e.target.value.trim().length>1)toast('Creator search will use the connected discovery index.')};
-async function init(){$('authGate').classList.add('hidden');await loadWorkOSConfig();await refreshAuth();if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{})}loadPublicFeed('for-you');loadLiveRooms();if(!sessionStorage.getItem('gm_tips_seen')){sessionStorage.setItem('gm_tips_seen','1');setTimeout(()=>showTip('Welcome to G.M LITE','Swipe up for the next video. Swipe left on a creator video to open their profile. Sign in to like, follow, comment, message and publish.'),1200)}if(localStorage.getItem('gm_message_notifications')==='on'&&'Notification'in window&&Notification.permission==='granted')startMessageNotificationPolling();}
+
+/* G.M LITE app-only ruby glass keyboard. It never registers as the phone's system keyboard. */
+(()=>{
+ const root=$('gmKeyboard'),rows=$('gmKbRows');if(!root||!rows)return;
+ const touchMode=window.matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad/i.test(navigator.userAgent);
+ if(!touchMode)return;
+ let target=null,shift=false,symbols=false,emoji=false,originalReadOnly=false;
+ const alpha=['qwertyuiop','asdfghjkl','zxcvbnm'];
+ const symbolRows=['1234567890','@#$%&*-+()','!"\':;?/'];
+ const emojiKeys=['😀','😂','🥰','😍','🔥','✨','❤️','👍','🙏','🎉','💯','🌟'];
+ function key(label,action,cls=''){
+  const b=document.createElement('button');b.type='button';b.className='gm-key '+cls;b.textContent=label;b.setAttribute('aria-label',label);
+  b.addEventListener('pointerdown',e=>e.preventDefault());
+  b.addEventListener('click',()=>action());return b;
+ }
+ function insert(value){
+  if(!target)return;
+  const isArea=target.tagName==='TEXTAREA';
+  const start=Number.isInteger(target.selectionStart)?target.selectionStart:target.value.length;
+  const end=Number.isInteger(target.selectionEnd)?target.selectionEnd:start;
+  let nextStart=start,nextEnd=end,text=value;
+  if(value==='⌫'){if(start===end&&start>0)nextStart=start-1;text='';}
+  else if(value==='↵')text=isArea?'\n':' ';
+  else if(value==='space')text=' ';
+  if(value==='⌫')target.setRangeText('',nextStart,nextEnd,'end');
+  else target.setRangeText(text,start,end,'end');
+  target.dispatchEvent(new Event('input',{bubbles:true}));
+  target.focus({preventScroll:true});
+ }
+ function render(){
+  rows.replaceChildren();
+  if(emoji){
+   const line=document.createElement('div');line.className='gm-kb-row';
+   emojiKeys.forEach(v=>line.append(key(v,()=>insert(v))));
+   rows.append(line);
+  }else{
+   const set=symbols?symbolRows:alpha;
+   set.forEach((letters,index)=>{
+    const line=document.createElement('div');line.className='gm-kb-row';
+    if(index===2){line.append(key('⇧',()=>{shift=!shift;render()},'gm-key-side'));}
+    [...letters].forEach(ch=>line.append(key(shift?ch.toUpperCase():ch,()=>insert(shift?ch.toUpperCase():ch))));
+    if(index===2)line.append(key('⌫',()=>insert('⌫'),'gm-key-side'));
+    rows.append(line);
+   });
+  }
+  const bottom=document.createElement('div');bottom.className='gm-kb-row gm-kb-bottom';
+  bottom.append(key(symbols?'ABC':'?123',()=>{symbols=!symbols;emoji=false;render()},'gm-key-side'));
+  bottom.append(key('☺',()=>{emoji=!emoji;render()},'gm-key-side'));
+  bottom.append(key(',',()=>insert(','),'gm-key-side'));
+  bottom.append(key('space',()=>insert(' '),'gm-key-space'));
+  bottom.append(key('.',()=>insert('.'),'gm-key-side'));
+  bottom.append(key('↵',()=>insert('↵'),'gm-key-enter'));
+  rows.append(bottom);
+ }
+ function show(field){
+  if(!field||field.disabled||field.readOnly&&field.dataset.gmReadonly!=='1')return;
+  target=field;originalReadOnly=field.dataset.gmReadonly==='1'?field.dataset.gmOriginalReadonly==='true':field.readOnly;
+  field.dataset.gmReadonly='1';field.dataset.gmOriginalReadonly=String(originalReadOnly);field.readOnly=true;
+  try{const end=field.value.length;field.setSelectionRange(end,end)}catch{}
+  root.hidden=false;render();
+ }
+ function hide(){
+  root.hidden=true;
+  if(target){const field=target;target=null;field.blur();if(field.dataset.gmReadonly==='1'){field.readOnly=field.dataset.gmOriginalReadonly==='true';delete field.dataset.gmReadonly;delete field.dataset.gmOriginalReadonly;}}
+ }
+ document.addEventListener('pointerdown',e=>{
+  const field=e.target.closest('textarea,input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset])');
+  if(!field)return;
+  if(field.disabled||field.type==='hidden')return;
+  e.preventDefault();show(field);field.focus({preventScroll:true});
+ },true);
+ $('gmKbHide').addEventListener('click',hide);
+ render();
+})();
+
+async function init(){$('authGate').classList.add('hidden');await loadWorkOSConfig();await refreshAuth();if('serviceWorker'in navigator){let reloading=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloading)return;reloading=true;sessionStorage.setItem('gm_lite_updated','1');location.reload()});navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update().catch(()=>{})).catch(()=>{})}if(sessionStorage.getItem('gm_lite_updated')==='1'){sessionStorage.removeItem('gm_lite_updated');setTimeout(()=>toast('G.M LITE updated to the latest version'),500)}loadPublicFeed('for-you');loadLiveRooms();if(!sessionStorage.getItem('gm_tips_seen')){sessionStorage.setItem('gm_tips_seen','1');setTimeout(()=>showTip('Welcome to G.M LITE','Swipe up for the next video. Swipe left on a creator video to open their profile. Sign in to like, follow, comment, message and publish.'),1200)}if(localStorage.getItem('gm_message_notifications')==='on'&&'Notification'in window&&Notification.permission==='granted')startMessageNotificationPolling();}
 init();
 let notificationPoll=null,lastNoticeIds=new Set();async function startMessageNotificationPolling(){if(notificationPoll||!currentUser)return;const poll=async()=>{try{const d=await socialApi('/notifications?limit=15');for(const n of d.notifications||[]){const id=String(n.id||n.created_at||'');if(!id||lastNoticeIds.has(id))continue;lastNoticeIds.add(id);if(n.kind==='message'&&Notification.permission==='granted'){const note=new Notification('New G.M LITE message',{body:'You received a new message',icon:'./icon.svg'});note.onclick=()=>{window.focus();showView('inbox');note.close()}}}}catch(e){console.info('Message notifications:',e.message)}};await poll();notificationPoll=setInterval(poll,25000)}
