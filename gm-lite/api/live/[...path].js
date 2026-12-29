@@ -109,7 +109,7 @@ export default asyncRoute(async (req, res) => {
       name: displayName,
       ttl: '2h'
     });
-    token.addGrant({ roomJoin: true, room: roomName, canPublish: role === 'host', canSubscribe: true, canPublishData: true });
+    token.addGrant({ roomJoin: true, room: roomName, canPublish: role === 'host', canSubscribe: true, canPublishData: role === 'host' });
     return send(res, 200, { serverUrl: process.env.LIVEKIT_URL, token: await token.toJwt(), roomName, identity, role });
   }
 
