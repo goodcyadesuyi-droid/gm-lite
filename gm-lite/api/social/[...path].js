@@ -108,6 +108,61 @@ export default asyncRoute(async (req, res) => {
   const user = await requireUser(req);
   await ensureUser(db, user);
 
+
+  // Member settings are private to the authenticated WorkOS subject.
+  if (path.length === 1 && path[0] === 'settings' && req.method === 'GET') {
+    const result = await db.query(
+      'SELECT settings, updated_at FROM gm_user_settings WHERE user_id=$1',
+      [user.id]
+    );
+    return send(res, 200, {
+      settings: result.rows[0]?.settings || {
+        theme: 'system', autoplay: true, push: false,
+        fontSize: 'standard', reducedMotion: false,
+        restrictedMode: false, contentLanguage: 'en'
+      },
+      updatedAt: result.rows[0]?.updated_at || null
+    });
+  }
+
+  if (path.length === 1 && path[0] === 'settings' && req.method === 'PATCH') {
+    const input = req.body?.settings;
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      return send(res, 400, { error: 'Settings must be a JSON object.' });
+    }
+    const allowed = new Set([
+      'theme','autoplay','push','fontSize','reducedMotion',
+      'restrictedMode','contentLanguage','dailyLimitMinutes','breakReminders'
+    ]);
+    const keys = Object.keys(input);
+    if (!keys.length || keys.some(key => !allowed.has(key))) {
+      return send(res, 400, { error: 'One or more settings are unsupported.' });
+    }
+    const rules = {
+      theme: value => ['light','dark','system'].includes(value),
+      autoplay: value => typeof value === 'boolean',
+      push: value => typeof value === 'boolean',
+      fontSize: value => ['small','standard','large','extra-large'].includes(value),
+      reducedMotion: value => typeof value === 'boolean',
+      restrictedMode: value => typeof value === 'boolean',
+      contentLanguage: value => typeof value === 'string' && /^[a-z]{2}(-[A-Z]{2})?$/.test(value),
+      dailyLimitMinutes: value => Number.isInteger(value) && value >= 5 && value <= 1440,
+      breakReminders: value => typeof value === 'boolean'
+    };
+    for (const [key, value] of Object.entries(input)) {
+      if (!rules[key](value)) return send(res, 400, { error: `Invalid value for ${key}.` });
+    }
+    const result = await db.query(
+      `INSERT INTO gm_user_settings(user_id,settings)
+       VALUES($1,$2::jsonb)
+       ON CONFLICT(user_id) DO UPDATE
+         SET settings=gm_user_settings.settings || EXCLUDED.settings,updated_at=NOW()
+       RETURNING settings,updated_at`,
+      [user.id, JSON.stringify(input)]
+    );
+    return send(res, 200, { settings: result.rows[0].settings, updatedAt: result.rows[0].updated_at });
+  }
+
   if (path.length === 1 && path[0] === 'me' && req.method === 'GET') {
     const result = await db.query(
       `SELECT u.id,p.username,p.display_name,p.bio,p.avatar_key,p.is_private,p.created_at,
