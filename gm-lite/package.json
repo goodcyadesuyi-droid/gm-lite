@@ -8,7 +8,8 @@
   "scripts": {
     "check:live": "node --check api/live/[...path].js && node --check lib/live.js && node scripts/check-html.mjs",
     "check:social": "node --check 'api/social/[...path].js'",
-    "check:api": "npm run check:live && npm run check:social"
+    "check:api": "npm run check:app && npm run check:live && npm run check:social",
+    "check:app": "node --check app.js"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
