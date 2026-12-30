@@ -50,7 +50,7 @@
 .creator-profile.other-profile:after{content:attr(data-profile-mark);position:absolute;z-index:0;right:12px;top:-30px;font:900 220px Georgia,serif;line-height:1;color:rgba(255,255,255,.92);text-shadow:0 4px 10px rgba(0,0,0,.18);pointer-events:none}
 .other-profile .profile-identity{position:relative;z-index:1;align-items:flex-start;gap:18px;padding-top:115px;margin:0 0 22px}
 .other-profile .profile-avatar{flex-basis:112px;width:112px;height:112px;margin-top:0;border:3px solid #f5c54f;background:linear-gradient(145deg,#ff83c3,#ef2868,#b20b38);color:#fff;font-size:32px;box-shadow:0 0 0 3px #090909,0 0 22px rgba(240,40,105,.32)}
-.other-profile .profile-heading{padding-top:112px;margin-left:-130px}
+.other-profile .profile-heading{padding-top:112px;margin-left:0}
 .other-profile .profile-name-row{align-items:center}
 .other-profile .profile-heading h1{font:700 29px Georgia,serif;color:#fff}
 .other-profile .profile-heading p{font-size:14px;color:#d0d0d0}
