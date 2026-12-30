@@ -201,6 +201,26 @@ body:has(#home.active) .hero,body:has(#home.active) .nav{display:none}
 .camera-message.hidden{display:none}
 @media(max-width:680px){.creator-camera{width:100vw;height:calc(100dvh - 66px);min-height:560px;margin-left:calc(50% - 50vw);border-radius:0}.creator-edit-panel{padding:0 2px}.camera-tools{right:5px;top:80px}.camera-bottom{padding-bottom:calc(18px + env(safe-area-inset-bottom))}}
 
+
+/* Verified G.M LITE creator profile */
+.creator-profile{overflow:hidden;border:1px solid #80613a;border-radius:24px;background:radial-gradient(ellipse at 85% 0%,#4b1b35 0,transparent 48%),linear-gradient(145deg,#170d18,#090b12 72%);box-shadow:0 18px 55px #0008}
+.creator-cover{min-height:155px;padding:24px 20px;display:flex;align-items:flex-end;background:linear-gradient(120deg,#27101fdd,#74324ddd 52%,#16294bdd),repeating-linear-gradient(135deg,#ffffff0b 0 2px,transparent 2px 12px)}
+.creator-head{display:flex;align-items:center;gap:15px;padding:0 20px;margin-top:-38px;position:relative}
+.creator-avatar{width:88px;height:88px;border:3px solid #f0c879;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#f4d99c,#744b2c);color:#160d15;font-size:32px;font-weight:950;box-shadow:0 5px 22px #0009}
+.creator-name{font-size:27px;font-weight:900;letter-spacing:-.7px;margin:0}
+.creator-verified{display:inline-grid;place-items:center;width:21px;height:21px;margin-left:5px;border-radius:50%;background:#e9bd55;color:#201322;font-size:14px;vertical-align:middle}
+.creator-handle{color:#e7c18a;margin:4px 0 0}
+.creator-tag{display:inline-flex;align-items:center;gap:8px;margin:18px 20px 0;padding:8px 13px;border:1px solid #a97a43;border-radius:8px;color:#f4d49a;font-size:12px;font-weight:900;letter-spacing:2px}
+.creator-bio{padding:0 20px;color:#f4e7d9;margin:13px 0 18px}
+.creator-count{padding:0 20px 18px;color:#e8c68e;font-weight:800}
+.creator-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 20px 18px}
+.creator-actions button{border:1px solid #a77b45;background:#21131b;color:#f9e4b7;border-radius:14px;padding:13px 10px}
+.creator-actions button:first-child{background:linear-gradient(110deg,#f0d28c,#a9782d);color:#20131a;border:0}
+.creator-actions button:last-child{grid-column:1/-1}
+.creator-posts{margin:0 20px 20px;border-top:1px solid #70513d;padding-top:15px}
+.creator-posts h3{margin:0 0 12px;font-size:17px}
+.creator-posts p{color:#aeb6c9;font-size:13px;margin:0}
+@media(max-width:680px){.creator-profile{border-radius:20px}.creator-cover{min-height:145px}.creator-head{gap:12px}.creator-avatar{width:78px;height:78px}.creator-name{font-size:24px}}
 </style>
 </head>
 <body><div id="loadingScreen" aria-label="Loading G.M LITE"><div class="loading-dots"><i></i><i></i></div></div><main class="app">
@@ -246,7 +266,7 @@ body:has(#home.active) .hero,body:has(#home.active) .nav{display:none}
 <div class="panel"><div class="row"><h2>Status</h2><button id="postStatus">＋ Post status</button></div><textarea id="statusText" placeholder="What's happening? Share a text status…"></textarea><div id="statusList"></div></div>
 </section>
 <section id="inbox" class="section"><div class="panel"><h2>Inbox</h2><p class="muted">Your conversations and message requests will appear here.</p><div class="friend-row"><div class="avatar">G</div><div style="flex:1"><b>GOODY</b><div class="status">Open your conversation</div></div><button data-chat="GOODY">Message</button></div><div class="friend-row"><div class="avatar">M</div><div style="flex:1"><b>Micky</b><div class="status">Open your conversation</div></div><button data-chat="Micky">Message</button></div><p class="notice">Online private messaging still needs the account and messaging database connection. These links open the existing on-device chat preview.</p></div></section>
-<section id="profile" class="section"><div class="panel"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:25px" id="profileAvatar">?</div><div style="flex:1"><h2 id="profileName">Your profile</h2><p class="muted" id="profileEmail">Log in to set up your profile.</p></div><button id="profileLogin">Log in</button></div><p class="muted">Your profile, posts, friends and creator identity.</p><button data-go="settings">Profile settings</button></div></section>
+<section id="profile" class="section"><div id="memberProfile" class="panel"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:25px" id="profileAvatar">?</div><div style="flex:1"><h2 id="profileName">Your profile</h2><p class="muted" id="profileEmail">Log in to set up your profile.</p></div><button id="profileLogin">Log in</button></div><p class="muted">Your profile, posts, friends and creator identity.</p><button data-go="settings">Profile settings</button></div><div id="verifiedCreatorProfile" class="creator-profile hidden"><div class="creator-cover"></div><div class="creator-head"><div class="creator-avatar">G</div><div><h2 class="creator-name">Goodsy<span class="creator-verified" title="Verified creator">✓</span></h2><p class="creator-handle">@goodsy</p></div></div><div class="creator-tag">✦ CREATOR</div><p class="creator-bio">Owner &amp; Creator of G.M LITE. Building a place where creativity connects.</p><div class="creator-count"><span id="creatorVideoCount">0</span> videos</div><div class="creator-actions"><button type="button" data-go="friends">＋ Following</button><button type="button" data-go="friends">✉ Message</button><button type="button" data-go="discover">▣ Shop</button></div><div class="creator-posts"><h3>▦ Posts</h3><p id="creatorPostsEmpty">Your creator videos and posts will appear here.</p></div></div></section>
 <section id="live" class="section">
 <div class="live-room">
 <button class="live-close" id="leaveLive" aria-label="Close live room">×</button>
@@ -457,9 +477,19 @@ async function api(path,opts={}){
 function renderProfileFromAuth(user){
  if(!user)return;
  const name=[user.firstName,user.lastName].filter(Boolean).join(' ')||user.email||'G.M LITE Member';
+ const creatorEmail=String(user.email||'').trim().toLowerCase();
+ const isVerifiedCreator=creatorEmail==='goodcyadesuyi@gmail.com';
  $('profileName').textContent=name;$('profileEmail').textContent=user.email||'Signed in with WorkOS';
  $('profileAvatar').textContent=name.slice(0,1).toUpperCase();$('loginOpen').textContent='Profile';
  $('liveHostName').textContent=name;
+ $('memberProfile')?.classList.toggle('hidden',isVerifiedCreator);
+ $('verifiedCreatorProfile')?.classList.toggle('hidden',!isVerifiedCreator);
+ if(isVerifiedCreator){
+   let posts=[];try{posts=JSON.parse(localStorage.getItem('gmLitePosts')||'[]')}catch{}
+   const count=Array.isArray(posts)?posts.length:0;
+   $('creatorVideoCount').textContent=String(count);
+   $('creatorPostsEmpty').textContent=count?'Your creator posts are ready in your profile.':'Your creator videos and posts will appear here.';
+ }
 }
 async function refreshAuth(){
  try{const a=await getAuth();const user=a.getUser();if(user)renderProfileFromAuth(user);return user}catch{return null}
