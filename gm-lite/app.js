@@ -86,3 +86,11 @@ document.querySelectorAll('#postCaption,#commentInput').forEach(el=>{el.addEvent
 document.querySelectorAll('.gm-keyboard [data-key]').forEach(b=>b.addEventListener('click',()=>insertGmKey(b.dataset.key)));
 $('keyboardHide').onclick=hideGmKeyboard;
 document.addEventListener('pointerdown',e=>{if($('gmKeyboard').contains(e.target)||e.target===gmKeyboardTarget)return;if(gmKeyboardTarget&&!['postCaption','commentInput'].includes(e.target.id))hideGmKeyboard();});
+
+/* Workspace navigation and portfolio entry points. */
+$('railCreate')?.addEventListener('click',openCreate);
+$('communityExplore')?.addEventListener('click',()=>showView('discover'));
+$('communityDiscover')?.addEventListener('click',()=>showView('discover'));
+$('communityFind')?.addEventListener('click',()=>showView('discover'));
+$('portfolioCreate')?.addEventListener('click',openCreate);
+$('portfolioOpenStudio')?.addEventListener('click',openCreate);
