@@ -94,3 +94,7 @@ $('communityDiscover')?.addEventListener('click',()=>showView('discover'));
 $('communityFind')?.addEventListener('click',()=>showView('discover'));
 $('portfolioCreate')?.addEventListener('click',openCreate);
 $('portfolioOpenStudio')?.addEventListener('click',openCreate);
+
+/* More sections mobile navigation */
+$('moreNavOpen')?.addEventListener('click',()=>openModal('moreNavModal'));
+document.querySelectorAll('#moreNavModal [data-view]').forEach(b=>b.addEventListener('click',()=>{closeModal('moreNavModal');showView(b.dataset.view)}));
