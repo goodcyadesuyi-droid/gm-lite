@@ -283,5 +283,81 @@ export default asyncRoute(async (req, res) => {
     return send(res, 200, { videos: result.rows, nextCursor, hasMore: result.rows.length === limit });
   }
 
+
+  // Secure Mux direct-upload flow. Provider credentials remain server-side.
+  if (path.length === 1 && path[0] === 'uploads' && req.method === 'POST') {
+    const tokenId = process.env.MUX_TOKEN_ID;
+    const tokenSecret = process.env.MUX_TOKEN_SECRET;
+    if (!tokenId || !tokenSecret) return send(res, 503, { error: 'Video uploads are not configured yet. Mux credentials are required.' });
+    const mimeType = cleanText(req.body?.mimeType, 80).toLowerCase();
+    const allowedTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
+    if (!allowedTypes.includes(mimeType)) return send(res, 400, { error: 'Choose an MP4, MOV or WebM video.' });
+    const caption = cleanText(req.body?.caption, 2200);
+    const origin = req.headers.origin;
+    const allowedOrigins = (process.env.CORS_ORIGIN || '').split(',').map(x => x.trim()).filter(Boolean);
+    const corsOrigin = origin && allowedOrigins.includes(origin) ? origin : (process.env.PUBLIC_APP_ORIGIN || '');
+    if (!corsOrigin) return send(res, 503, { error: 'A verified public app origin is required for secure browser uploads.' });
+    const response = await fetch('https://api.mux.com/video/v1/uploads', {
+      method: 'POST',
+      headers: { Authorization: 'Basic ' + Buffer.from(tokenId + ':' + tokenSecret).toString('base64'), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cors_origin: corsOrigin, timeout: 3600, new_asset_settings: { playback_policies: ['public'], video_quality: 'basic' } })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.data?.id || !payload.data?.url) {
+      console.error('Mux direct upload creation failed:', response.status);
+      return send(res, 502, { error: 'The video upload service could not create an upload.' });
+    }
+    const video = await db.query(
+      `INSERT INTO gm_videos(creator_id,caption,media_key,mime_type,mux_upload_id,status,visibility)
+       VALUES($1,$2,$3,$4,$5,'processing','private') RETURNING id,status,created_at`,
+      [user.id, caption, 'mux-upload:' + payload.data.id, mimeType, payload.data.id]
+    );
+    return send(res, 201, { video: video.rows[0], uploadUrl: payload.data.url, uploadId: payload.data.id, expiresInSeconds: 3600 });
+  }
+
+  if (path.length === 2 && path[0] === 'uploads' && path[1] && req.method === 'GET') {
+    const tokenId = process.env.MUX_TOKEN_ID, tokenSecret = process.env.MUX_TOKEN_SECRET;
+    if (!tokenId || !tokenSecret) return send(res, 503, { error: 'Video uploads are not configured.' });
+    const video = await db.query('SELECT id,mux_upload_id,status FROM gm_videos WHERE id=$1::uuid AND creator_id=$2', [path[1], user.id]);
+    if (!video.rowCount) return send(res, 404, { error: 'Upload not found.' });
+    const auth = { Authorization: 'Basic ' + Buffer.from(tokenId + ':' + tokenSecret).toString('base64') };
+    const uploadResponse = await fetch('https://api.mux.com/video/v1/uploads/' + encodeURIComponent(video.rows[0].mux_upload_id), { headers: auth });
+    const uploadPayload = await uploadResponse.json().catch(() => ({}));
+    if (!uploadResponse.ok) return send(res, 502, { error: 'Could not check video processing status.' });
+    const assetId = uploadPayload.data?.asset_id;
+    if (!assetId) return send(res, 200, { video: { id: path[1], status: 'processing' } });
+    const assetResponse = await fetch('https://api.mux.com/video/v1/assets/' + encodeURIComponent(assetId), { headers: auth });
+    const assetPayload = await assetResponse.json().catch(() => ({}));
+    if (!assetResponse.ok) return send(res, 502, { error: 'Could not retrieve processed video.' });
+    const asset = assetPayload.data || {};
+    const playbackId = asset.playback_ids?.find(item => item.policy === 'public')?.id;
+    if (asset.status === 'ready' && playbackId) {
+      const playbackUrl = 'https://stream.mux.com/' + playbackId + '.m3u8';
+      const thumbnailUrl = 'https://image.mux.com/' + playbackId + '/thumbnail.jpg';
+      await db.query(
+        `UPDATE gm_videos SET playback_url=$1,thumbnail_key=$2,duration_ms=$3,updated_at=NOW()
+         WHERE id=$4::uuid AND creator_id=$5`,
+        [playbackUrl, thumbnailUrl, Number.isFinite(asset.duration) ? Math.round(asset.duration * 1000) : null, path[1], user.id]
+      );
+      return send(res, 200, { video: { id: path[1], status: 'ready_to_publish', playbackUrl, thumbnailUrl } });
+    }
+    if (asset.status === 'errored') {
+      await db.query("UPDATE gm_videos SET status='rejected',updated_at=NOW() WHERE id=$1::uuid AND creator_id=$2", [path[1], user.id]);
+      return send(res, 200, { video: { id: path[1], status: 'failed' } });
+    }
+    return send(res, 200, { video: { id: path[1], status: 'processing' } });
+  }
+
+  if (path.length === 2 && path[0] === 'uploads' && path[1] && req.method === 'PATCH') {
+    const result = await db.query(
+      `UPDATE gm_videos SET status='published',visibility='public',published_at=NOW(),updated_at=NOW()
+       WHERE id=$1::uuid AND creator_id=$2 AND status='processing' AND playback_url IS NOT NULL
+       RETURNING id,status,published_at`,
+      [path[1], user.id]
+    );
+    if (!result.rowCount) return send(res, 409, { error: 'This upload is not ready to publish yet.' });
+    return send(res, 200, { video: result.rows[0] });
+  }
+
   return send(res, 404, { error: 'G.M LITE social endpoint not found.' });
 });
