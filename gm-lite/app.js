@@ -41,7 +41,47 @@ $('studioMediaUpload').onchange=e=>{const f=e.target.files?.[0];if(!f)return;con
 $('studioRecord').onclick=()=>{if(!studioStream){startStudioCamera().then(()=>{if(studioStream)beginStudioRecording();});return;}if(studioTimerMode){$('studioStatus').textContent='Recording starts in '+(studioTimerMode===1?'3':'10')+' seconds…';setTimeout(beginStudioRecording,studioTimerMode===1?3000:10000);}else beginStudioRecording();};
 function beginStudioRecording(){try{studioChunks=[];studioRecorder=new MediaRecorder(studioStream);studioRecorder.ondataavailable=e=>{if(e.data.size)studioChunks.push(e.data)};studioRecorder.onstop=()=>{const blob=new Blob(studioChunks,{type:studioRecorder.mimeType||'video/webm'});if(studioRecordedUrl)URL.revokeObjectURL(studioRecordedUrl);studioRecordedUrl=URL.createObjectURL(blob);$('studioPreview').srcObject=null;$('studioPreview').src=studioRecordedUrl;$('studioPreview').controls=true;$('studioStatus').textContent='Recording ready to review · '+studioSound;};studioRecorder.start();studioStarted=Date.now();$('studioRecord').classList.add('recording');$('studioStop').disabled=false;$('studioStatus').textContent='Recording…';clearInterval(studioClock);studioClock=setInterval(()=>{$('studioDuration').textContent=new Date(Date.now()-studioStarted).toISOString().slice(14,19)},250);}catch(e){$('studioStatus').textContent='Recording is not supported on this device.';}}
 $('studioStop').onclick=()=>{if(studioRecorder?.state==='recording'){studioRecorder.stop();$('studioRecord').classList.remove('recording');$('studioStop').disabled=true;clearInterval(studioClock);}};
-$('studioNext').onclick=()=>{if(!$('studioMediaUpload').files.length&&!studioRecordedUrl){$('studioStatus').textContent='Record a clip or upload a video first.';return;}if(studioRecordedUrl){const a=document.createElement('a');a.href=studioRecordedUrl;a.download='gmlite-creator-video.webm';a.click();$('studioStatus').textContent='Your recording was saved to your device.';}else{$('studioStatus').textContent='Media ready for editing. Public posting requires connected media storage.';toast('Video ready for editing');}};
+async function uploadStudioVideo(file,onProgress){
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();xhr.open('PUT',window.__gmMuxUploadUrl);
+  xhr.setRequestHeader('Content-Type',file.type||'video/webm');
+  xhr.upload.onprogress=e=>{if(e.lengthComputable)onProgress(Math.round(e.loaded/e.total*100))};
+  xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error('Media provider rejected the upload ('+xhr.status+').'));
+  xhr.onerror=()=>reject(new Error('Network interrupted the upload. Check your connection and retry.'));
+  xhr.onabort=()=>reject(new Error('Upload cancelled.'));
+  xhr.send(file);
+ });
+}
+$('studioNext').onclick=async()=>{
+ const inputFile=$('studioMediaUpload').files?.[0];
+ const file=inputFile||(studioRecordedUrl?new File([await (await fetch(studioRecordedUrl)).blob()],'gmlite-recording.webm',{type:'video/webm'}):null);
+ if(!file){$('studioStatus').textContent='Record a clip or upload a video first.';return;}
+ if(!['video/mp4','video/quicktime','video/webm'].includes(file.type)){toast('Choose MP4, MOV or WebM video');return;}
+ if(file.size>500*1024*1024){toast('This video exceeds the 500 MB upload limit.');return;}
+ const next=$('studioNext');next.disabled=true;
+ try{
+  $('studioStatus').textContent='Preparing secure upload…';
+  const created=await socialApi('/uploads',{method:'POST',body:JSON.stringify({mimeType:file.type,caption:$('postCaption')?.value||''})});
+  window.__gmMuxUploadUrl=created.uploadUrl;
+  await uploadStudioVideo(file,pct=>{$('studioStatus').textContent='Uploading video · '+pct+'%';});
+  $('studioStatus').textContent='Upload complete · processing video…';
+  let ready=null;
+  for(let attempt=0;attempt<90;attempt++){
+   await new Promise(r=>setTimeout(r,2000));
+   const status=await socialApi('/uploads/'+encodeURIComponent(created.video.id));
+   if(status.video?.status==='ready_to_publish'){ready=status.video;break;}
+   if(status.video?.status==='failed')throw new Error('Video processing failed. Please export and upload the video again.');
+  }
+  if(!ready)throw new Error('Video is still processing. Please try checking again later.');
+  $('studioStatus').textContent='Video processed · publishing…';
+  const published=await socialApi('/uploads/'+encodeURIComponent(created.video.id),{method:'PATCH'});
+  $('studioStatus').textContent='Published successfully · '+published.video.id;
+  toast('Your video has been published');
+  await loadPublicFeed('for-you');
+  closeCreatorStudio();showView('home');
+ }catch(error){$('studioStatus').textContent=error.message||'Upload could not be completed.';toast(error.message||'Upload failed');}
+ finally{next.disabled=false;window.__gmMuxUploadUrl=null;}
+};
 $('profileCoverUpload').onchange=e=>{const f=e.target.files?.[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{const url=reader.result;$('profileCover').style.backgroundImage='linear-gradient(145deg,rgba(20,5,12,.72),rgba(70,12,30,.5)),url('+url+')';$('profileCover').style.backgroundSize='cover';$('profileCover').style.backgroundPosition='center';try{localStorage.setItem('gm_creator_cover',url)}catch{$('profileEmail').textContent='Cover selected for this session (image too large to save locally).'}};reader.readAsDataURL(f);};
 try{const savedCover=localStorage.getItem('gm_creator_cover');if(savedCover){$('profileCover').style.backgroundImage='linear-gradient(145deg,rgba(20,5,12,.72),rgba(70,12,30,.5)),url('+savedCover+')';$('profileCover').style.backgroundSize='cover';$('profileCover').style.backgroundPosition='center';}}catch{}
 
