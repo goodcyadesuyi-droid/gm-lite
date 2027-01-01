@@ -54,7 +54,7 @@ async function uploadStudioVideo(file,onProgress){
 }
 $('studioNext').onclick=async()=>{
  const inputFile=$('studioMediaUpload').files?.[0];
- const file=inputFile||(studioRecordedUrl?new File([await (await fetch(studioRecordedUrl)).blob()],'gmlite-recording.webm',{type:'video/webm'}):null);
+ const recordedBlob=studioRecordedUrl?await (await fetch(studioRecordedUrl)).blob():null;\n const recordedType=recordedBlob?.type||'video/webm';\n const recordedExt=recordedType==='video/mp4'?'mp4':recordedType==='video/quicktime'?'mov':'webm';\n const file=inputFile||(recordedBlob?new File([recordedBlob],'gmlite-recording.'+recordedExt,{type:recordedType}):null);
  if(!file){$('studioStatus').textContent='Record a clip or upload a video first.';return;}
  if(!['video/mp4','video/quicktime','video/webm'].includes(file.type)){toast('Choose MP4, MOV or WebM video');return;}
  if(file.size>500*1024*1024){toast('This video exceeds the 500 MB upload limit.');return;}
