@@ -1,10 +1,14 @@
 # G.M LITE 13+ age assurance — provider integration boundary
 
-## Product rule
+## Product rule and age-based account paths
 
-G.M LITE's minimum account age is 13. **Facial age estimation is the primary age-assurance method**, subject to provider validation, privacy safeguards, and legal review before launch. A user must receive a valid, server-verified `verified_13_plus` result before account creation is finalized and before account-only features are enabled. Public browsing may remain available without an account. A confirmed under-13 result must prevent account creation.
+G.M LITE uses two distinct age paths. **Facial age estimation is the primary method for establishing 13+ eligibility**, subject to provider validation, privacy safeguards, and legal review before launch.
 
-Facial age estimation is probabilistic, not proof of exact age. Low-confidence, borderline, failed, inaccessible, or potentially biased results must not automatically be treated as an under-13 finding. Route those cases to an accessible alternative verification or appeal/manual-review process.
+- **13 and older:** The person completes the age check and, after a valid server-verified `verified_13_plus` result, receives their own G.M LITE user account and a unique platform-generated User ID. This is an internal account identifier, not a government identity document and not an ID borrowed from another person. The 13–17 profile is a standard age-appropriate profile; adult-only features remain unavailable until the applicable adult-age threshold is independently established.
+- **12 and younger:** They must not use another person's 13+ ID or account. A separate parent/guardian-supervised child path may be offered only after the parent/guardian is verified, gives the required consent, and the child experience is confirmed lawful for the launch jurisdiction. The child receives a separate restricted child profile and separate platform ID, never 13+ status. If that supervised path is not legally and operationally available, the child may browse only what is permitted without an account and must wait until 13 to create a 13+ account.
+- **Parent/guardian route:** Parent guidance/consent is a separate supervised-child route; it does not change the child's age, turn the child into a 13+ user, or grant 13+ profile permissions. Parent verification and child consent records must be minimized and protected.
+
+A confirmed under-13 result must prevent 13+ account creation. Facial age estimation is probabilistic, not proof of exact age. Low-confidence, borderline, failed, inaccessible, or potentially biased results must not automatically be treated as an under-13 finding. Route those cases to an accessible alternative verification or appeal/manual-review process.
 
 ## Primary camera experience
 
