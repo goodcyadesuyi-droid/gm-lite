@@ -18,7 +18,7 @@ assert.match(api, /SELECT public_id FROM gm_public_user_ids WHERE user_id=\$1/);
 assert.match(api, /ids\.public_id AS public_user_id/);
 assert.match(api, /JOIN gm_public_user_ids ids ON ids\.user_id=p\.user_id/);
 
-assert.match(app, /\\$\\('profileUserId'\\)/);
+assert.match(app, /\$\('profileUserId'\)/);
 assert.match(html, /id="profileUserId"/);
 assert.match(app, /G\.M LITE ID · /);
 assert.match(html, /class="profile-user-id" id="profileUserId"/);
