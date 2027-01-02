@@ -1,0 +1,32 @@
+name: G.M LITE public account ID checks
+
+on:
+  pull_request:
+    paths:
+      - 'gm-lite/api/social/**'
+      - 'gm-lite/app.js'
+      - 'gm-lite/index.html'
+      - 'gm-lite/migrations/**'
+      - 'gm-lite/scripts/test-public-user-ids.mjs'
+      - 'gm-lite/package.json'
+      - '.github/workflows/gm-lite-user-ids.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        working-directory: gm-lite
+        run: |
+          node --check app.js
+          node --check 'api/social/[...path].js'
+      - name: Verify public ID safeguards and profile wiring
+        working-directory: gm-lite
+        run: npm run test:public-ids

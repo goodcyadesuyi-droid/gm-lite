@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { cleanText, getDb, requireUser } from '../../lib/live.js';
 
 function send(res, status, body) { return res.status(status).json(body); }
@@ -32,12 +33,45 @@ async function ensureUser(db, user) {
      ON CONFLICT(id) DO UPDATE SET updated_at=NOW()`,
     [user.id]
   );
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const candidate = 'GML-' + String(randomInt(0, 1_000_000_000)).padStart(9, '0');
+    const inserted = await db.query(
+      `INSERT INTO gm_public_user_ids(user_id, public_id)
+       VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING public_id`,
+      [user.id, candidate]
+    );
+    if (inserted.rowCount) return inserted.rows[0].public_id;
+    const existing = await db.query(
+      'SELECT public_id FROM gm_public_user_ids WHERE user_id=$1',
+      [user.id]
+    );
+    if (existing.rowCount) return existing.rows[0].public_id;
+  }
+  throw new Error('PUBLIC_ID_ALLOCATION_FAILED');
 }
 
 export default asyncRoute(async (req, res) => {
   const path = new URL(req.url, 'https://gm-lite.invalid').pathname
     .replace(/\/+$/, '').split('/').filter(Boolean).slice(2);
   const db = getDb();
+
+  // Public profile lookup exposes the stable public G.M LITE ID, never the WorkOS subject.
+  if (path.length === 2 && path[0] === 'profile' && req.method === 'GET') {
+    const username = cleanText(path[1], 30).toLowerCase();
+    if (!/^[a-z0-9_]{3,30}$/.test(username)) return send(res, 400, { error: 'Invalid username.' });
+    const result = await db.query(
+      `SELECT p.username,p.display_name,p.bio,p.avatar_key,p.is_private,p.created_at,
+        ids.public_id AS public_user_id,
+        (SELECT COUNT(*)::int FROM follows f WHERE f.followed_id=p.user_id) AS followers,
+        (SELECT COUNT(*)::int FROM follows f WHERE f.follower_id=p.user_id) AS following,
+        (SELECT COUNT(*)::int FROM videos v WHERE v.creator_id=p.user_id AND v.status='published') AS videos
+       FROM profiles p JOIN gm_public_user_ids ids ON ids.user_id=p.user_id
+       WHERE lower(p.username)=lower($1)`,
+      [username]
+    );
+    if (!result.rowCount) return send(res, 404, { error: 'Profile not found.' });
+    return send(res, 200, { profile: result.rows[0] });
+  }
 
   // Following is private to the signed-in member; Trending and For You remain public.
   if (path.length === 1 && path[0] === 'feed' && req.method === 'GET' && req.query?.feed === 'following') {
@@ -110,11 +144,12 @@ export default asyncRoute(async (req, res) => {
 
   if (path.length === 1 && path[0] === 'me' && req.method === 'GET') {
     const result = await db.query(
-      `SELECT u.id,p.username,p.display_name,p.bio,p.avatar_key,p.is_private,p.created_at,
+      `SELECT u.id,ids.public_id AS public_user_id,p.username,p.display_name,p.bio,p.avatar_key,p.is_private,p.created_at,
         (SELECT COUNT(*)::int FROM follows f WHERE f.followed_id=u.id) AS followers,
         (SELECT COUNT(*)::int FROM follows f WHERE f.follower_id=u.id) AS following,
         (SELECT COUNT(*)::int FROM videos v WHERE v.creator_id=u.id AND v.status='published') AS videos
-       FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1`, [user.id]
+       FROM users u LEFT JOIN gm_public_user_ids ids ON ids.user_id=u.id
+       LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1`, [user.id]
     );
     return send(res, 200, { profile: result.rows[0] || { id: user.id, needsSetup: true } });
   }
