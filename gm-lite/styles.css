@@ -115,3 +115,7 @@
 
 .more-nav-sheet{padding-top:28px}.more-nav-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:20px}.more-nav-grid button{min-height:58px;border:1px solid var(--stroke);border-radius:15px;background:#ffffff0a;color:#f4f7fb;display:flex;align-items:center;gap:11px;padding:0 13px;text-align:left;font-size:12px;font-weight:700}.more-nav-grid button span{font-size:20px;color:#7de9a7}
 @media(min-width:900px){.more-sections{display:none}}
+
+
+/* Stable public account identity shown directly below the profile username. */
+.profile-user-id{margin:5px 0 0!important;color:#e7c77a!important;font-size:11px!important;font-weight:700;letter-spacing:.055em;font-variant-numeric:tabular-nums;}
