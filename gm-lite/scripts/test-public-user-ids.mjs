@@ -10,6 +10,8 @@ assert.match(migration, /CREATE TABLE IF NOT EXISTS gm_public_user_ids/);
 assert.match(migration, /user_id TEXT PRIMARY KEY REFERENCES users\(id\)/);
 assert.match(migration, /public_id TEXT NOT NULL UNIQUE/);
 assert.match(migration, /GML-\[0-9\]\{9\}/);
+assert.match(migration, /FOR account IN SELECT id FROM users LOOP/);
+assert.match(migration, /ON CONFLICT DO NOTHING/);
 
 assert.match(api, /import \{ randomInt \} from 'node:crypto'/);
 assert.match(api, /randomInt\(0, 1_000_000_000\)/);
